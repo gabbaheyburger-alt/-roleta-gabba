@@ -30,8 +30,14 @@ let D = null; // dados do dono (painel e ajustes), só depois do PIN
 let cur = null, tab = 'abertura', busca = '', dOk = '', week = 0, ajT = 'abertura';
 const chavePin = 'salao-pin-' + (CLIENTE || (LOJA === 'demo' ? 'demo' : 'grupo-gabba'));
 let pin = '', pinDig = '', criandoPin = null, erroPin = '';
-const lerPin = () => { try { return sessionStorage.getItem(chavePin) || ''; } catch (e) { return ''; } };
-const guardarPin = (p) => { try { p ? sessionStorage.setItem(chavePin, p) : sessionStorage.removeItem(chavePin); } catch (e) { /* ok */ } };
+// O PIN fica guardado no navegador junto com a hora do último uso. Passou 15 minutos sem uso, ele é apagado.
+const PIN_EXPIRA_MS = 15 * 60e3;
+const lerGuardado = () => { try { const v = JSON.parse(sessionStorage.getItem(chavePin)); return v && typeof v.p === 'string' && typeof v.u === 'number' ? v : null; } catch (e) { return null; } };
+const pinVencido = (v) => !v || Date.now() - v.u > PIN_EXPIRA_MS;
+const lerPin = () => { const v = lerGuardado(); if (pinVencido(v)) { guardarPin(null); return ''; } return v.p; };
+function guardarPin(p) { try { p ? sessionStorage.setItem(chavePin, JSON.stringify({ p, u: Date.now() })) : sessionStorage.removeItem(chavePin); } catch (e) { /* ok */ } }
+// qualquer toque ou tecla com a gestão aberta conta como uso
+const marcarUso = () => { if (D && pin) guardarPin(pin); };
 
 // ---------- Conversa com o servidor ----------
 async function api(acao, corpo) {
@@ -240,6 +246,7 @@ document.addEventListener('click', async (e) => {
   }
   else if (Dd.dlido) { await donoAcao('dono-lido', { id: Dd.dlido, lido: Dd.on === '1' }); }
   else if (Dd.renova) { await donoAcao('dono-renova', { id: Dd.renova }, 'Renovada por mais ' + VAL() + ' dias'); }
+  else if (b.id === 'sairGestao') sairGestao('Você saiu da gestão');
   else if (b.id === 'novoD') novoD();
   else if (b.id === 'dSave') {
     const t = $('#dtxt').value.trim(); if (!t) { $('#dtxt').focus(); return; }
@@ -306,6 +313,20 @@ function novoD() {
  <label>Quem está escrevendo</label>${quemSel('dpor')}
  <div class="row"><button id="cn">Cancelar</button><button class="pri" id="dSave">Salvar</button></div>`);
 }
+
+// ---------- Sair da gestão ----------
+function sairGestao(msg) {
+  guardarPin(null); pin = ''; pinDig = ''; D = null; criandoPin = null; erroPin = ''; pinSondado = false;
+  close(); cur = null;
+  history.replaceState(null, '', '#equipe'); go('equipe');
+  toast(msg || 'Você saiu da gestão');
+}
+// confere a cada 30 s e quando o celular volta para o app
+function conferirValidade() { if (D && pinVencido(lerGuardado())) sairGestao('Saiu da gestão: 15 minutos sem uso'); }
+setInterval(conferirValidade, 30e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirValidade(); });
+['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { conferirValidade(); marcarUso(); }, true));
+const botaoSair = '<button class="btn2" id="sairGestao">Sair da gestão</button>';
 
 // ---------- PIN (Painel e Ajustes) ----------
 // Antes de mostrar o teclado, pergunta ao servidor se esta loja já tem PIN (primeiro acesso = criar o PIN).
@@ -384,7 +405,7 @@ function painel() {
   const dEntry = (e) => `<div class="dz ${e.priv ? 'priv' : dcls[e.tipo] || ''}"><div class="meta">${dias(diaN(e.dia))} ${e.h} · ${esc(e.por || '—')} · ${esc(e.tipo)} · ${e.priv ? '<b style="color:#7a3fb0">só para você</b>' : 'para a equipe'}</div><p>${esc(e.txt)}</p>
   ${e.lido ? `<div class="meta" style="color:var(--ok);font-weight:700">✓ Lido ${dias(Math.floor((Date.now() - e.lido) / 864e5))} · <button class="lnk" data-dlido="${e.id}" data-on="0">desfazer</button></div>` : `<button class="btn2" style="margin-top:8px;font-size:14px" data-dlido="${e.id}" data-on="1">Li e entendi · dar baixa</button>`}</div>`;
   const naoLidos = D.diario.filter((e) => !e.lido).reverse(), lidos = D.diario.filter((e) => e.lido).reverse();
-  v.innerHTML = `<div class="ptop"><div><h1>Andamento da equipe</h1><p>${fmt(diasSemana[0])} a ${fmt(diasSemana[6])}</p></div><div class="seg"><button data-w="1" class="${week ? 'on' : ''}">Semana passada</button><button data-w="0" class="${week ? '' : 'on'}" style="grid-column:span 2">Esta semana</button></div></div>
+  v.innerHTML = `<div class="ptop"><div><h1>Andamento da equipe</h1><p>${fmt(diasSemana[0])} a ${fmt(diasSemana[6])}</p></div><div class="seg"><button data-w="1" class="${week ? 'on' : ''}">Semana passada</button><button data-w="0" class="${week ? '' : 'on'}" style="grid-column:span 2">Esta semana</button></div>${botaoSair}</div>
  ${DEMO ? '<p class="demo">Demonstração: dados fictícios, apagados todo dia.</p>' : ''}
  <div class="cards">${cards || '<div class="pc"><p style="color:var(--mut);margin:0">Nenhum turno enviado nesta semana ainda.</p></div>'}</div>
  <div class="grid2"><div class="box"><h3>Itens mais esquecidos</h3>${top.map(([i, o]) => `<div class="rk"><div>${esc(i)}<small>${Object.keys(o.who).map(esc).join(', ')}</small></div><div class="b"><i style="width:${o.n / mx * 100}%"></i></div><b>${o.n}×</b></div>`).join('') || '<p>Nenhum item esquecido.</p>'}</div>
@@ -414,7 +435,7 @@ function ajustes() {
   const Cd = D.config, tk = Cd.tarefas.filter((x) => x.turno === ajT);
   const semEquipe = !Cd.pessoas.length;
   v.innerHTML = `<div class="aj">
- <div class="ptop"><div><h1>Ajustes</h1><p>Pessoas, funções e quem faz cada tarefa. Tudo salva na hora e vale para todos os celulares.</p></div></div>
+ <div class="ptop"><div><h1>Ajustes</h1><p>Pessoas, funções e quem faz cada tarefa. Tudo salva na hora e vale para todos os celulares.</p></div>${botaoSair}</div>
  ${Cd.modelo || semEquipe ? `<div class="note" style="margin:10px 0"><b>${esc(LOJAINFO.nome)}</b> ${Cd.modelo ? 'começou com as tarefas do Gabba como modelo. ' : ''}Cadastre a equipe${Cd.modelo ? ' e revise as tarefas e os prazos desta loja' : ''}.</div>` : ''}
  <h2>Lojas</h2><p class="hint">Você está ajustando: <b>${esc(LOJAINFO.nome)}</b>. Toque em Abrir para ajustar outra. A equipe não troca de loja: cada loja usa o próprio link.</p>
  ${D.lojas.map((l) => `<div class="rowp" style="flex-wrap:wrap"><span class="av" style="background:${l.id === LOJA ? 'var(--red)' : '#555'}">${esc(l.nome[0])}</span><b>${esc(l.nome)}</b><button class="btn2" data-lren="${l.id}">Renomear</button>${l.id === LOJA ? '' : `<button class="btn2" data-loja="${l.id}">Abrir</button>`}<span class="links" style="flex-basis:100%">${esc(linkLoja(l.id))}</span></div>`).join('')}
