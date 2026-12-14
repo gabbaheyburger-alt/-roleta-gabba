@@ -21,12 +21,21 @@ pre { margin: 0; max-height: 50vh; overflow: auto; background: #1f1816; border: 
 <div class="wrap">
   <h1>Código do assistente</h1>
   <p>Toque no botão para copiar o código inteiro. Depois cole no editor da Cloudflare, no lugar do que estiver lá.</p>
-  <button id="b" type="button">COPIAR CÓDIGO</button>
+  <button disabled id="b" type="button">COPIAR CÓDIGO</button>
   <pre id="c">Carregando…</pre>
 </div>
 <script>
 var codigo = '';
-fetch('worker.js?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { codigo = t; document.getElementById('c').textContent = t; });
+const versao = Date.now();
+Promise.all(['salao.js','ponto.js','worker.js'].map(async arquivo => {
+  const r = await fetch(arquivo+'?v='+versao,{cache:'no-store'});
+  if(!r.ok) throw Error(arquivo);
+  return (await r.text()).replace(/^import .*$/gm,'').replace(/^export \{ PontoDB \};$/gm,'');
+})).then(partes=>{
+  codigo=partes.join('\n');
+  document.getElementById('c').textContent=codigo;
+  document.getElementById('b').disabled=false;
+}).catch(()=>document.getElementById('c').textContent='Falha ao carregar o código completo. Recarregue a página.');
 document.getElementById('b').addEventListener('click', function () {
   var b = this, ok = function () { b.textContent = 'COPIADO ✓ AGORA COLE NA CLOUDFLARE'; b.className = 'ok'; };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(codigo).then(ok, sel); else sel();

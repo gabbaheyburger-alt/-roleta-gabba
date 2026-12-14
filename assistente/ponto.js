@@ -1,3 +1,4 @@
+import { salao } from "./salao.js";
 /*
  * Ponto interno do Grupo Gabba (controle interno, não é ponto eletrônico legal).
  *
@@ -84,7 +85,7 @@ async function hashPin(pin, sal) {
 
 export class PontoDB {
   constructor(ctx, env) {
-    this.ctx = ctx; this.sql = ctx.storage.sql;
+    this.env = env; this.ctx = ctx; this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS registros (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, dia TEXT, loja TEXT, nome TEXT, acao TEXT,
       rede TEXT, aparelho TEXT, origem TEXT, nota TEXT, removido INTEGER DEFAULT 0)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS reg_dia ON registros (loja, dia)`);
@@ -148,7 +149,27 @@ export class PontoDB {
     return out;
   }
 
+  async alarm() {
+    const [row] = this.sql.exec("SELECT v FROM salao WHERE loja='demo' AND k='data'");
+    // Um alarme atrasado não remove os dados da nova demonstração.
+    if (row && JSON.parse(row.v) < new Date(Date.now()-10800000).toISOString().slice(0,10)) {
+      this.sql.exec("DELETE FROM salao");
+    }
+  }
   async fetch(req) {
+    if(new URL(req.url).pathname==="/salao"){
+      const body=await req.json();
+      try {
+        const result = this.ctx.storage.transactionSync(()=>salao(this, body));
+        if (this.proximoReset) {
+          const at = this.proximoReset;
+          this.proximoReset = null;
+          await this.ctx.storage.setAlarm(at);
+        }
+        return result;
+      }
+      catch { return Response.json({erro:"Confira os dados e tente novamente."},{status:400}); }
+    }
     const url = new URL(req.url), rota = url.pathname.replace(/^\/ponto\//, '');
     const rede = redeDe(req.headers.get('X-Ip'));
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });

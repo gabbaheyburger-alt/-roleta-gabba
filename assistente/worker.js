@@ -14,11 +14,12 @@
  *  - LIMITE_DIA_TOTAL (texto, opcional)  máximo de perguntas por dia somando todo mundo. Padrão: 800
  */
 
+import { rotaSalao } from './salao.js';
 import { PontoDB, rotaPonto } from './ponto.js';
 export { PontoDB };
 
 const CARDAPIO_URL = 'https://gabbaheyburger-alt.github.io/-roleta-gabba/assistente/cardapio.json';
-const ORIGENS = ['https://gabbaheyburger-alt.github.io', 'http://localhost:8765'];
+const ORIGENS = ['https://equipe.grupogabba.com.br', 'https://gabbaheyburger-alt.github.io', 'http://localhost:8765'];
 const MAX_TEXTO = 300;          // letras por mensagem
 const MAX_HISTORICO = 4;        // mensagens anteriores aceitas (para responder a uma pergunta do assistente)
 const LIM_MINUTO = 6;           // por pessoa (IP)
@@ -42,6 +43,7 @@ export default {
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
+    if(url.pathname==='/salao' && ORIGENS.includes(origem)) return rotaSalao(req,env,responde);
     if (req.method === 'GET' && url.pathname === '/') return responde({ ok: true, servico: 'assistente-gabba', chave_configurada: !!env.OPENAI_API_KEY, contador: env.LIMITES ? 'kv' : 'memoria', ponto: !!env.PONTO });
     // ---------- ponto interno ----------
     if (url.pathname.startsWith('/ponto/')) {
@@ -96,17 +98,17 @@ export default {
 
     return responde({
       tipo,
-      mensagem: limpa(saida.mensagem, 600),
+      mensagem: limpaResposta(saida.mensagem, 600),
       principal,
       alternativa,
-      motivo_alternativa: alternativa ? limpa(saida.motivo_alternativa, 200) : '',
+      motivo_alternativa: alternativa ? limpaResposta(saida.motivo_alternativa, 200) : '',
       pergunta: tipo === 'pergunta',
       alergia: !!saida.menciona_alergia
     });
   }
 };
 
-const limpa = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+const limpaResposta = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 async function pegaCardapio() {
   if (cacheCardapio && Date.now() - cacheEm < 5 * 60 * 1000) return cacheCardapio;
