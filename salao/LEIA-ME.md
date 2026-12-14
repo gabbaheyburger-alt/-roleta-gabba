@@ -19,6 +19,11 @@ Hoje `…` é `https://gabbaheyburger-alt.github.io/-roleta-gabba`. Depois do do
 
 Link sem `?loja=`, ou com uma loja que não existe, mostra "Link incompleto". A equipe não consegue trocar de loja.
 
+**PIN no celular:**
+- Depois de digitado, o PIN fica guardado só naquela aba do navegador.
+- O botão **"Sair da gestão"**, no Painel e nos Ajustes, apaga o PIN e volta para a tela da Equipe. Use sempre que mexer no celular da loja.
+- Depois de **15 minutos sem uso** (sem toque nem tecla), o app sai da gestão sozinho e pede o PIN de novo.
+
 ## Onde ficam os dados
 
 No Worker **gabba-assistente** da Cloudflare, num banco próprio do salão (Durable Object `SalaoDB`, com SQLite), separado do banco do ponto. Os dados ficam separados por **cliente** e por **loja**:
