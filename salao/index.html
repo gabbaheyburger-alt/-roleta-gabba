@@ -9,7 +9,30 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Checklist Salão">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="manifest" href="manifest.webmanifest">
+<script>
+/* Ícone da tela de início: guarda o link da loja (?loja=...) para o app instalado abrir na loja certa. */
+(function () {
+  var q = location.search, k = 'salao-ultimo-link';
+  try {
+    if (/[?&]loja=/.test(q)) localStorage.setItem(k, q);
+    else { var s = localStorage.getItem(k); if (s) { location.replace(location.pathname + s + location.hash); return; } }
+  } catch (e) { /* sem armazenamento */ }
+  var base = location.origin + location.pathname.replace(/[^/]*$/, '');
+  var m = {
+    name: 'Checklist Salão', short_name: 'Checklist Salão', lang: 'pt-BR',
+    start_url: base + q, scope: base, display: 'standalone',
+    background_color: '#f4f2ea', theme_color: '#111111',
+    icons: [
+      { src: base + 'icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: base + 'icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ]
+  };
+  var l = document.createElement('link');
+  l.rel = 'manifest';
+  l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+  document.head.appendChild(l);
+})();
+</script>
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
