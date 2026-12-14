@@ -1,0 +1,103 @@
+// Testes do servidor do Checklist do Salão. Uso: node assistente/dev/salao-testar.mjs
+import { novoSalao } from './salao-simulador.mjs';
+
+const salao = novoSalao(':memory:');
+const chamar = async (acao, corpo) => { const r = await salao.fetch(new Request('http://x/salao/' + acao, { method: 'POST', body: JSON.stringify(corpo) })); return { status: r.status, ...(await r.json()) }; };
+let ok = 0, ruim = 0;
+const teste = async (nome, fn) => { try { await fn(); ok++; console.log('  ✓', nome); } catch (e) { ruim++; console.log('  ✗', nome, '→', e.message); } };
+const igual = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' esperado ' + JSON.stringify(b) + ', veio ' + JSON.stringify(a)); };
+const verdade = (v, m) => { if (!v) throw new Error(m || 'falhou'); };
+
+console.log('Checklist do Salão · testes');
+await teste('link sem loja ou com loja que não existe é recusado', async () => {
+  igual((await chamar('estado', {})).status, 404);
+  igual((await chamar('estado', { loja: 'xyz' })).erro, 'loja_inexistente');
+});
+let E;
+await teste('Gabba, Uau! e Feijuca existem desde o começo, sem pessoas', async () => {
+  E = await chamar('estado', { loja: 'gabba' });
+  igual(E.loja.nome, 'Gabba Hey Burger'); igual(E.config.pessoas.length, 0); verdade(E.config.tarefas.length > 40);
+  igual((await chamar('estado', { loja: 'uau' })).config.modelo, 1);
+});
+await teste('PIN: primeira vez cria, depois confere e trava após 5 erros', async () => {
+  igual((await chamar('dono', { loja: 'gabba', pin: '1111' })).erro, 'sem_pin');
+  igual((await chamar('dono-pin', { loja: 'gabba', pin: '4321' })).ok, true);
+  igual((await chamar('dono', { loja: 'gabba', pin: '0000' })).status, 401);
+  igual((await chamar('dono', { loja: 'gabba', pin: '4321' })).status, 200);
+});
+let C;
+await teste('Ajustes: cadastrar a equipe vale para todos', async () => {
+  C = (await chamar('dono', { loja: 'gabba', pin: '4321' })).config;
+  C.pessoas = [{ n: 'Natasha', f: 'Recepção' }, { n: 'Jessica', f: 'Garçom' }, { n: 'Jessy', f: 'Folguista' }];
+  const r = await chamar('dono-config', { loja: 'gabba', pin: '4321', config: C });
+  igual(r.ok, true); C = r.config;
+  igual((await chamar('estado', { loja: 'gabba' })).config.pessoas.map((p) => p.n), ['Natasha', 'Jessica', 'Jessy']);
+  igual((await chamar('estado', { loja: 'uau' })).config.pessoas.length, 0, 'Uau não pode ver a equipe do Gabba:');
+});
+const tarefa = (f, turno, i = 0) => C.tarefas.filter((t) => t.f === f && t.turno === turno && !t.dias.length && !t.ajuda)[i];
+await teste('marcar tarefa grava o horário; falta tira o feito', async () => {
+  const t = tarefa('Recepção', 'abertura');
+  let r = await chamar('acao', { loja: 'gabba', op: { tipo: 'marcar', pessoa: 'Natasha', turno: 'abertura', item: t.id } });
+  verdade(/^\d\d:\d\d$/.test(r.S.p.Natasha.abertura.done[t.id]));
+  r = await chamar('acao', { loja: 'gabba', op: { tipo: 'falta', pessoa: 'Natasha', turno: 'abertura', item: t.id, motivo: 'Quebrado', obs: 'impressora' } });
+  igual(r.S.p.Natasha.abertura.miss[t.id], 'Quebrado · impressora'); verdade(!r.S.p.Natasha.abertura.done[t.id]);
+});
+await teste('folguista escolhe a função do dia', async () => {
+  igual((await chamar('acao', { loja: 'gabba', op: { tipo: 'enviar', pessoa: 'Jessy', turno: 'abertura' } })).status, 400);
+  const r = await chamar('acao', { loja: 'gabba', op: { tipo: 'role', pessoa: 'Jessy', funcao: 'Garçom' } });
+  igual(r.S.roles.Jessy, 'Garçom');
+});
+await teste('ajuda entre celulares: "Ajudei" num, "Sim, tive ajuda" no outro', async () => {
+  const t = C.tarefas.find((x) => x.ajuda === 'Recepção' && x.turno === 'abertura');
+  await chamar('acao', { loja: 'gabba', op: { tipo: 'ajudei', pessoa: 'Natasha', item: t.id } });
+  const r = await chamar('acao', { loja: 'gabba', op: { tipo: 'conf', item: t.id, valor: true } });
+  igual(r.S.ajuda[t.id].por, 'Natasha'); igual(r.S.ajuda[t.id].conf, true);
+});
+await teste('enviar guarda o resumo do turno (% e o que faltou)', async () => {
+  const r = await chamar('acao', { loja: 'gabba', op: { tipo: 'enviar', pessoa: 'Natasha', turno: 'abertura' } });
+  const s = r.S.p.Natasha.abertura;
+  verdade(s.sent && s.snap); igual(s.snap.f, 'Recepção'); igual(s.snap.faltas.length, 1); verdade(s.snap.nao.length > 0); verdade(s.snap.pc < 100);
+});
+await teste('ronda grava o horário', async () => {
+  const r = await chamar('acao', { loja: 'gabba', op: { tipo: 'ronda', pessoa: 'Jessica' } });
+  igual(r.S.p.Jessica.rondas.length, 1);
+});
+await teste('pendência: criar num celular e dar baixa no outro', async () => {
+  const n = await chamar('pend-nova', { loja: 'gabba', tipo: 'Crédito de cliente', cli: 'Carlos', tel: '(85) 9 9999-0000', oq: 'Coca não entregue', por: 'Natasha' });
+  igual((await chamar('estado', { loja: 'gabba' })).pend.length, 1);
+  await chamar('pend-baixa', { loja: 'gabba', id: n.pendencia.id, por: 'Jessica', como: 'Cliente voltou e recebeu' });
+  const e = await chamar('estado', { loja: 'gabba' });
+  igual(e.pend.length, 0); igual(e.resolvidas[0].baixa.por, 'Jessica');
+  igual((await chamar('estado', { loja: 'uau' })).pend.length, 0);
+});
+await teste('diário: recado privado nunca aparece para a equipe', async () => {
+  await chamar('diario-novo', { loja: 'gabba', tipo: 'Desabafo', txt: 'privado', por: 'Jessica', para: 'equipe' });
+  await chamar('diario-novo', { loja: 'gabba', tipo: 'Observação', txt: 'recado geral', por: 'Natasha', para: 'equipe' });
+  const e = await chamar('estado', { loja: 'gabba' });
+  igual(e.diario.map((x) => x.txt), ['recado geral']);
+  const d = await chamar('dono', { loja: 'gabba', pin: '4321' });
+  igual(d.diario.length, 2);
+  const priv = d.diario.find((x) => x.priv);
+  await chamar('dono-lido', { loja: 'gabba', pin: '4321', id: priv.id, lido: true });
+  verdade((await chamar('dono', { loja: 'gabba', pin: '4321' })).diario.find((x) => x.id === priv.id).lido);
+});
+await teste('loja nova começa com as tarefas como modelo e sem pessoas', async () => {
+  const r = await chamar('dono-lojas', { loja: 'gabba', pin: '4321', op: 'nova', nome: 'Loja Nova' });
+  igual(r.id, 'lojanova');
+  const e = await chamar('estado', { loja: 'lojanova' });
+  igual(e.config.pessoas.length, 0); igual(e.config.modelo, 1);
+});
+await teste('demonstração abre com dados fictícios e PIN 1234', async () => {
+  const e = await chamar('estado', { loja: 'demo' });
+  igual(e.demo, true); igual(e.config.pessoas.map((p) => p.n), ['Ana', 'Bruno', 'Carla']);
+  const d = await chamar('dono', { loja: 'demo', pin: '1234' });
+  verdade(Object.values(d.dias).filter((S) => S.p).length >= 10, 'sem histórico');
+  igual((await chamar('dono', { loja: 'demo', pin: '4321' })).status, 401, 'PIN do Gabba não abre a demo:');
+});
+await teste('PIN trava depois de 5 erros', async () => {
+  for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
+  const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
+  igual(r.status, 401); verdade(/Espere/.test(r.erro));
+});
+console.log(ruim ? `\n${ruim} teste(s) falharam, ${ok} passaram.` : `\nTodos os ${ok} testes passaram.`);
+process.exit(ruim ? 1 : 0);

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Checklist Salão</title>
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Checklist Salão">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header><div class="in"><button class="lojaBtn" id="lojaBtn"><div class="logo" id="logo">·</div><div><b id="lojaNome">Checklist Salão</b><small id="hoje"></small></div></button>
+<nav id="nav" hidden><a href="#equipe" id="nEq">Equipe</a><a href="#painel" id="nPa">Painel</a><a href="#ajustes" id="nAj">Ajustes</a></nav></div></header>
+<div class="offline" id="offline" hidden></div>
+
+<p class="carregando" id="carregando">Carregando…</p>
+<div class="erroTela" id="erroTela" hidden></div>
+
+<main id="vHome" hidden>
+<div class="aviso" id="demoAviso" hidden><b>Demonstração.</b> Equipe e dados fictícios, que se apagam todo dia. O PIN do Painel e dos Ajustes é <b>1234</b>.</div>
+<div class="hello"><h1 id="saud">Boa tarde!</h1><p>Toque no seu nome para abrir o seu checklist.</p></div>
+<div class="quick" id="quick"></div>
+<div class="people" id="people"></div>
+<div class="legend"><span><i style="background:var(--ok)"></i>enviado</span><span><i style="background:var(--warn)"></i>em andamento</span><span><i style="background:var(--line)"></i>não começou</span><span>· abertura · turno · fechamento</span></div>
+</main>
+
+<main id="vList" hidden>
+<button class="back" id="back">‹ Trocar pessoa</button>
+<div class="who" id="who"></div>
+<div class="quick sm" id="pendBar"></div>
+<div class="seg" id="seg"></div>
+<div id="hero"></div>
+<div id="list"></div>
+</main>
+<div class="send" id="sendBar" hidden><button id="sendBtn">Enviar</button></div>
+
+<div class="dlg" id="dlg" hidden><div id="dlgIn"></div></div>
+<main id="vPainel" class="wide" hidden></main>
+<main id="vPend" hidden></main>
+<main id="vDiario" hidden></main>
+<main id="vAjustes" hidden></main>
+<div class="saved" id="toast" hidden>Salvo</div>
+<p class="foot">Mettra Checklist</p>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

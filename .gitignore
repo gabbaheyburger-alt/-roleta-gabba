@@ -1,2 +1,5 @@
 .wrangler/
 node_modules/
+
+# simulador local do checklist do salão
+assistente/dev/*.sqlite

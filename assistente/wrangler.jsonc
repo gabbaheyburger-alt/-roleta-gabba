@@ -1,5 +1,5 @@
 // Configuração do serviço na Cloudflare (publicado automaticamente pelo GitHub).
-// Atende o assistente da bio (/recomendar, hoje desligado) e o ponto interno (/ponto/...).
+// Atende o assistente da bio (/recomendar, hoje desligado), o ponto interno (/ponto/...) e o checklist do salão (/salao/...).
 // A chave da OpenAI NÃO fica aqui: ela seria um "Secret" no painel da Cloudflare.
 {
   "name": "gabba-assistente",
@@ -7,7 +7,13 @@
   "compatibility_date": "2026-10-01",
   "keep_vars": true,
   "durable_objects": {
-    "bindings": [{ "name": "PONTO", "class_name": "PontoDB" }]
+    "bindings": [
+      { "name": "PONTO", "class_name": "PontoDB" },
+      { "name": "SALAO", "class_name": "SalaoDB" }
+    ]
   },
-  "migrations": [{ "tag": "ponto-v1", "new_sqlite_classes": ["PontoDB"] }]
+  "migrations": [
+    { "tag": "ponto-v1", "new_sqlite_classes": ["PontoDB"] },
+    { "tag": "salao-v1", "new_sqlite_classes": ["SalaoDB"] }
+  ]
 }
