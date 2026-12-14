@@ -15,10 +15,11 @@
  */
 
 import { PontoDB, rotaPonto } from './ponto.js';
-export { PontoDB };
+import { SalaoDB, rotaSalao } from './salao.js';
+export { PontoDB, SalaoDB };
 
 const CARDAPIO_URL = 'https://gabbaheyburger-alt.github.io/-roleta-gabba/assistente/cardapio.json';
-const ORIGENS = ['https://gabbaheyburger-alt.github.io', 'http://localhost:8765'];
+const ORIGENS = ['https://gabbaheyburger-alt.github.io', 'https://equipe.grupogabba.com.br', 'http://localhost:8765'];
 const MAX_TEXTO = 300;          // letras por mensagem
 const MAX_HISTORICO = 4;        // mensagens anteriores aceitas (para responder a uma pergunta do assistente)
 const LIM_MINUTO = 6;           // por pessoa (IP)
@@ -42,11 +43,16 @@ export default {
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
-    if (req.method === 'GET' && url.pathname === '/') return responde({ ok: true, servico: 'assistente-gabba', chave_configurada: !!env.OPENAI_API_KEY, contador: env.LIMITES ? 'kv' : 'memoria', ponto: !!env.PONTO });
+    if (req.method === 'GET' && url.pathname === '/') return responde({ ok: true, servico: 'assistente-gabba', chave_configurada: !!env.OPENAI_API_KEY, contador: env.LIMITES ? 'kv' : 'memoria', ponto: !!env.PONTO, salao: !!env.SALAO });
     // ---------- ponto interno ----------
     if (url.pathname.startsWith('/ponto/')) {
       if (!ORIGENS.includes(origem)) return responde({ erro: 'origem_nao_permitida' }, 403);
       return rotaPonto(req, env, cors);
+    }
+    // ---------- checklist do salão (Mettra Checklist) ----------
+    if (url.pathname.startsWith('/salao/')) {
+      if (!ORIGENS.includes(origem)) return responde({ erro: 'origem_nao_permitida' }, 403);
+      return rotaSalao(req, env, cors);
     }
     if (req.method !== 'POST' || url.pathname !== '/recomendar') return responde({ erro: 'nao_encontrado' }, 404);
     if (!ORIGENS.includes(origem)) return responde({ erro: 'origem_nao_permitida' }, 403);
