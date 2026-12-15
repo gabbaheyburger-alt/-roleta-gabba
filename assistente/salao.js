@@ -251,6 +251,12 @@ export class SalaoDB {
       this.salvarConfig(cliente, loja, novo);
       return json({ ok: true, config: novo });
     }
+    if (acao === 'dono-zerar') {
+      // Apaga só os registros desta loja (marcações, rondas, envios, pendências e diário). Equipe, tarefas, prazos e PIN ficam.
+      if (String(c.confirma || '').trim().toUpperCase() !== 'ZERAR') throw new Error('Escreva ZERAR para confirmar.');
+      for (const t of ['dias', 'pendencias', 'diario']) this.sql.exec(`DELETE FROM ${t} WHERE cliente = ? AND loja = ?`, cliente, loja);
+      return json({ ok: true });
+    }
     if (acao === 'dono-lojas') {
       if (cliente === 'demo') throw new Error('Na demonstração não dá para criar lojas.');
       if (c.op === 'nova') {

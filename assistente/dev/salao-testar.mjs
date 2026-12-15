@@ -94,6 +94,18 @@ await teste('demonstração abre com dados fictícios e PIN 1234', async () => {
   verdade(Object.values(d.dias).filter((S) => S.p).length >= 10, 'sem histórico');
   igual((await chamar('dono', { loja: 'demo', pin: '4321' })).status, 401, 'PIN do Gabba não abre a demo:');
 });
+await teste('zerar apaga registros e mantém equipe e PIN', async () => {
+  await chamar('pend-nova', { loja: 'gabba', txt: 'crédito teste', por: 'Natasha' }).catch(() => {});
+  const antes = await chamar('dono', { loja: 'gabba', pin: '4321' });
+  verdade(Object.values(antes.dias).some((S) => S && Object.keys(S).length) || antes.diario.length || antes.pend.length, 'nada para zerar');
+  const recusa = await chamar('dono-zerar', { loja: 'gabba', pin: '4321', confirma: 'sim' });
+  verdade(recusa.erro, 'zerou sem confirmação');
+  await chamar('dono-zerar', { loja: 'gabba', pin: '4321', confirma: 'zerar' });
+  const d = await chamar('dono', { loja: 'gabba', pin: '4321' });
+  igual(d.diario.length, 0); igual(d.pend.length, 0);
+  verdade(Object.values(d.dias).every((S) => !S || !Object.keys(S.p || {}).length), 'sobrou registro');
+  verdade(d.config.pessoas.length > 0, 'apagou a equipe');
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
