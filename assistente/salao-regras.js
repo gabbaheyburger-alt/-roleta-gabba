@@ -28,11 +28,14 @@ export const minutosDe = (hhmm) => { const [h, m] = String(hhmm).split(':').map(
 // Prazo em minutos do dia de trabalho: antes das 05:00 conta como madrugada (depois da meia-noite).
 export const minPrazo = (hhmm) => { const m = minutosDe(hhmm); return m < 300 ? m + 1440 : m; };
 // Prazo do turno no dia: se o dia estiver marcado como fim de semana, vale o horário de fim de semana.
-export function prazoDo(C, dia, turno) {
-  const f = C.prazoFds;
-  if (f && Array.isArray(f.dias) && f.dias.includes(diaSemana(dia)) && f[turno]) return f[turno];
-  return (C.prazo || {})[turno] || '';
+// A função pode ter prazo próprio (ex.: cozinha abre mais cedo); senão vale o da loja.
+export function prazoDo(C, dia, turno, funcao) {
+  const f = C.prazoFds, F = funcao ? (C.funcoes || []).find((x) => x.n === funcao) : null;
+  const fds = f && Array.isArray(f.dias) && f.dias.includes(diaSemana(dia));
+  if (fds) return (F && F.prazoFds && F.prazoFds[turno]) || f[turno] || (C.prazo || {})[turno] || '';
+  return (F && F.prazo && F.prazo[turno]) || (C.prazo || {})[turno] || '';
 }
+export const setorDe = (C, funcao) => { const F = (C.funcoes || []).find((x) => x.n === funcao); return (F && F.s) || 'Salão'; };
 
 // ---------- Configuração inicial (o dono muda tudo em Ajustes) ----------
 let n = 0;
@@ -147,7 +150,7 @@ export function aplicar(C, S, op, dia, ts) {
       const faltas = lista.filter((x) => s.miss[x.id]).map((x) => ({ q: x.q, m: s.miss[x.id] }));
       const nao = [...lista.filter((x) => !s.done[x.id] && !s.miss[x.id]).map((x) => x.q), ...hl.filter((x) => ((S.ajuda || {})[x.id] || {}).por !== nome).map((x) => 'Ajudar: ' + x.q)];
       const tot = lista.length + hl.length;
-      const prazo = prazoDo(C, dia, turno);
+      const prazo = prazoDo(C, dia, turno, funcao);
       const minutos = minutosNoDia(ts, dia);
       s.sent = h;
       s.snap = { f: funcao, tot, feitas, pc: tot ? Math.round(feitas / tot * 100) : 100, faltas, nao, prazo, atraso: prazo ? Math.max(0, minutos - minPrazo(prazo)) : 0 };
@@ -180,7 +183,10 @@ export function limparConfig(c) {
   const funcoes = c.funcoes.slice(0, 12).map((f) => {
     const r = f.ronda || {};
     const min = RONDA_MIN.includes(Number(r.min)) ? Number(r.min) : 0;
-    return { n: limpa(f.n, 30), ronda: { t: limpa(r.t, 60), d: limpa(r.d, 160), b: limpa(r.b, 40), min } };
+    const hh = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '');
+    const pz = (o) => { if (!o) return null; const x = { abertura: hh(o.abertura), fechamento: hh(o.fechamento) }; return x.abertura || x.fechamento ? x : null; };
+    const prazo = pz(f.prazo), prazoFds = pz(f.prazoFds), s = limpa(f.s, 20);
+    return { n: limpa(f.n, 30), ronda: { t: limpa(r.t, 60), d: limpa(r.d, 160), b: limpa(r.b, 40), min }, ...(s && s !== 'Salão' ? { s } : {}), ...(prazo ? { prazo } : {}), ...(prazoFds ? { prazoFds } : {}) };
   }).filter((f) => f.n && f.n !== FOLG);
   if (!funcoes.length) throw new Error('Precisa existir pelo menos uma função.');
   const nomesF = new Set(funcoes.map((f) => f.n));

@@ -124,6 +124,24 @@ await teste('logo da loja: salva, aparece para a equipe e pode ser tirada', asyn
   await chamar('dono-logo', { loja: 'gabba', pin: '4321', id: 'gabba', logo: null });
   igual((await chamar('estado', { loja: 'gabba' })).loja.logo, undefined);
 });
+await teste('lista vazia: apaga tarefas só da loja aberta', async () => {
+  await chamar('dono-lojas', { loja: 'gabba', pin: '4321', op: 'nova', nome: 'Uau Teste' });
+  const d = await chamar('dono', { loja: 'uauteste', pin: '4321' });
+  await chamar('dono-config', { loja: 'uauteste', pin: '4321', config: { ...d.config, tarefas: [] } });
+  igual((await chamar('estado', { loja: 'uauteste' })).config.tarefas.length, 0);
+  verdade((await chamar('estado', { loja: 'gabba' })).config.tarefas.length > 0, 'apagou do Gabba');
+});
+await teste('prazo próprio da função e setor', async () => {
+  const { prazoDo, setorDe, limparConfig } = await import('../salao-regras.js');
+  const d = await chamar('dono', { loja: 'gabba', pin: '4321' });
+  const funcoes = [...d.config.funcoes, { n: 'Cozinha', s: 'Cozinha', ronda: { min: 0 }, prazo: { abertura: '16:00', fechamento: '' } }];
+  const cfg = limparConfig({ ...d.config, funcoes, prazoFds: { dias: [6], abertura: '15:00', fechamento: '00:30' } });
+  igual(prazoDo(cfg, '2026-12-14', 'abertura', 'Cozinha'), '16:00'); // segunda: prazo da cozinha
+  igual(prazoDo(cfg, '2026-12-14', 'fechamento', 'Cozinha'), cfg.prazo.fechamento); // sem prazo próprio de fechamento
+  igual(prazoDo(cfg, '2026-12-12', 'abertura', 'Cozinha'), '15:00'); // sábado: fim de semana da loja
+  igual(prazoDo(cfg, '2026-12-14', 'abertura', 'Recepção'), cfg.prazo.abertura);
+  igual(setorDe(cfg, 'Cozinha'), 'Cozinha'); igual(setorDe(cfg, 'Recepção'), 'Salão');
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
