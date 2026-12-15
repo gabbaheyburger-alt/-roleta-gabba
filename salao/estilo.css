@@ -413,7 +413,7 @@ body:has(#vPainel.dash:not([hidden])) header nav a.on{background:#f4f4f8!importa
 /* botões claros do tema escuro: texto escuro para não sumir */
 .add button,.btn2,.hb,.days7 button.on,.pd .acts button,.pd .acts a{color:#05060c}
 .item.help.done .hb{color:#05060c}
-/* marca Mettra no rodapé: pequena e discreta */
-.foot{display:flex;align-items:center;justify-content:center;gap:8px;margin:36px 0 14px;opacity:.55;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-.foot img{height:12px;width:auto;display:block}
-#vHome:not([hidden]) ~ .foot{margin-bottom:24px}
+/* marca Mettra no topo da tela inicial: pequena e discreta */
+.marca{display:flex;align-items:center;gap:8px;margin:18px 0 -14px;opacity:.75}
+.marca img{height:13px;width:auto;display:block}
+.marca span{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);padding-left:8px;border-left:1px solid var(--line);line-height:13px}
