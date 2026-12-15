@@ -367,53 +367,148 @@ async function donoAcao(acaoNome, corpo, ok) {
 }
 function abrirLoja(id) { close(); location.href = '?loja=' + encodeURIComponent(id) + (CLIENTE ? '&c=' + CLIENTE : '') + (location.hash === '#painel' ? '#painel' : '#ajustes'); }
 
-// ---------- Painel ----------
+// ---------- Painel (dashboard) ----------
+// Usa só o que o app já registra: envios (snap) de abertura/fechamento, rondas, tarefas marcadas, ajudas.
+// Não registra a escala: quem não marcou nada no dia aparece como "Sem registro".
+const MOVE = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const faixa = (pc) => (pc == null ? 'nd' : pc >= 90 ? 'ok' : pc >= 70 ? 'lo' : 'bad');
+const num = (v, dec = 0) => (v == null ? '—' : v.toFixed(dec).replace('.', ','));
+function anel(pc, tam, rot, sub) {
+  const r = tam / 2 - 9, c = 2 * Math.PI * r, v = pc == null ? 0 : Math.max(0, Math.min(100, pc));
+  const ticks = [...Array(40)].map((_, i) => { const a = i / 40 * 2 * Math.PI; return `<line x1="${tam / 2 + Math.cos(a) * (r + 6)}" y1="${tam / 2 + Math.sin(a) * (r + 6)}" x2="${tam / 2 + Math.cos(a) * (r + 3)}" y2="${tam / 2 + Math.sin(a) * (r + 3)}"/>`; }).join('');
+  return `<div class="anel ${faixa(pc)}"><svg viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}" aria-hidden="true"><g class="tk">${ticks}</g>
+  <circle class="fundo" cx="${tam / 2}" cy="${tam / 2}" r="${r}"/><circle class="arco" cx="${tam / 2}" cy="${tam / 2}" r="${r}" stroke-dasharray="${c}" style="--c:${c};--o:${c * (1 - v / 100)}" stroke-dashoffset="${c * (1 - v / 100)}" transform="rotate(-90 ${tam / 2} ${tam / 2})"/></svg>
+  <b class="mono" ${pc == null ? '' : `data-cnt="${v}" data-suf="%"`}>${pc == null ? '—' : v + '%'}</b>${rot ? `<span>${rot}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</div>`;
+}
+function barra(pc, meta, txt) {
+  const v = pc == null ? 0 : Math.max(0, Math.min(100, pc));
+  return `<div class="br"><div class="brt"><span>${txt}</span><b class="mono">${pc == null ? '—' : Math.round(pc) + '%'}</b></div><div class="trilho"><i class="${faixa(pc)}" style="--w:${v}%;width:${v}%"></i>${meta != null ? `<em style="left:${meta}%" title="meta"></em>` : ''}</div></div>`;
+}
+const selo = (k, t) => `<span class="selo ${k}">${t}</span>`;
+function statusTurno(P, t, hoje, ehHoje, prazo, rot) {
+  const s = (P || {})[t] || {}, pre = rot ? rot + ' · ' : '';
+  const selo2 = (k, txt) => selo(k, pre + txt);
+  if (s.sent) return s.snap && s.snap.atraso ? selo2('lo', 'Atrasado ' + s.sent) : selo2('ok', 'Feito ' + s.sent);
+  const apareceu = P && ['abertura', 'turno', 'fechamento'].some((x) => (P[x] && (Object.keys(P[x].done || {}).length || P[x].sent))) || (P && (P.rondas || []).length);
+  if (!apareceu) return selo2('nd', 'Sem registro');
+  if (ehHoje && prazo && agoraMin() < minutosDe(prazo)) return selo2('nd', Object.keys(((P || {})[t] || {}).done || {}).length ? 'Em andamento' : 'Pendente');
+  return selo2('bad', 'Não feito');
+}
+const agoraMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+function apareceu(P) { return !!P && (['abertura', 'turno', 'fechamento'].some((x) => P[x] && (P[x].sent || Object.keys(P[x].done || {}).length)) || (P.rondas || []).length > 0); }
+function metaRondas(Cd, f) { const F = (Cd.funcoes || []).find((x) => x.n === f); const min = F && F.ronda && F.ronda.min; if (!min) return null; const ini = minutosDe((Cd.prazo || {}).abertura || '17:00'), fim = minutosDe((Cd.prazo || {}).fechamento || '23:00'); return Math.max(1, Math.floor((fim - ini) / min)); }
+function hojeProgresso(Cd, Sh, n, hoje) {
+  const f = funcaoDoDia(Cd, Sh, n); const P = (Sh.p || {})[n]; if (!f || !apareceu(P)) return null;
+  const dow = diaSemana(hoje); let tot = 0, feitas = 0;
+  ['abertura', 'turno', 'fechamento'].forEach((t) => {
+    const s = (P || {})[t] || {};
+    if (t === 'fechamento' && !s.sent && agoraMin() < minutosDe((Cd.prazo || {}).fechamento || '23:00')) return; // fechamento só conta depois de enviado ou do prazo
+    const l = tarefasDe(Cd, f, t, dow), hl = ajudasDe(Cd, f, t, dow);
+    tot += l.length + hl.length; feitas += l.filter((x) => (s.done || {})[x.id]).length + hl.filter((x) => ((Sh.ajuda || {})[x.id] || {}).por === n).length;
+  });
+  return tot ? { tot, feitas } : null;
+}
+let relogioT = 0;
+function relogio() { const el = $('#relogio'); if (!el) { clearInterval(relogioT); relogioT = 0; return; } el.textContent = new Date().toLocaleTimeString('pt-BR', { hour12: false }); }
+function animar(raiz) {
+  if (!MOVE) return;
+  raiz.querySelectorAll('.anel .arco').forEach((a) => { a.style.strokeDashoffset = a.style.getPropertyValue('--c'); requestAnimationFrame(() => requestAnimationFrame(() => (a.style.strokeDashoffset = a.style.getPropertyValue('--o')))); });
+  raiz.querySelectorAll('.trilho i').forEach((i) => { const w = i.style.width; i.style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => (i.style.width = w))); });
+  raiz.querySelectorAll('[data-cnt]').forEach((el) => {
+    const alvo = +el.dataset.cnt, dec = +(el.dataset.dec || 0), suf = el.dataset.suf || '', t0 = performance.now(), dur = 900;
+    const passo = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = (alvo * e).toFixed(dec).replace('.', ',') + suf; if (k < 1) requestAnimationFrame(passo); };
+    requestAnimationFrame(passo);
+  });
+}
 function painel() {
-  const v = $('#vPainel'); if (!D) { v.innerHTML = pinView('Painel do dono'); return; }
+  const v = $('#vPainel'); v.classList.add('dash'); if (!D) { v.classList.remove('dash'); v.innerHTML = pinView('Painel do dono'); return; }
   const Cd = D.config, hoje = D.dia;
   const diasSemana = [...Array(7)].map((_, i) => somarDias(hoje, -6 - week * 7 + i));
   const nomes = [...new Set([...Cd.pessoas.map((p) => p.n), ...diasSemana.flatMap((d) => Object.keys((D.dias[d] || {}).p || {}))])];
   const pes = (n) => Cd.pessoas.find((p) => p.n === n) || { n, f: '(saiu)', c: '#888' };
   const fmt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const cards = nomes.map((n) => {
-    const p = pes(n), X = diasSemana.map((d) => ({ d, r: resumoDoDia(D.dias[d] || {}, n) })).filter((x) => x.r);
-    if (!X.length) return '';
-    const nt = notaDaSemana(X.map((x) => x.r)), nota = nt.nota.toFixed(1);
-    const funcs = {}; X.forEach((x) => (funcs[x.r.f] = (funcs[x.r.f] || 0) + 1));
-    const barras = diasSemana.map((d) => {
-      const x = X.find((y) => y.d === d);
-      return `<div title="${x ? x.r.pc + '% · ' + esc(x.r.f) + (x.r.atrasos ? ' · atraso' : '') : 'folga'}"><i class="${!x ? '' : x.r.pc < 70 ? 'bad' : x.r.pc < 90 || x.r.atrasos ? 'lo' : ''}" style="height:${x ? Math.max(6, x.r.pc * 0.55) : 4}%;${x ? '' : 'background:var(--line)'}"></i><span>${DN[diaSemana(d)]}${x ? '<br>' + esc(x.r.f[0]) : ''}</span></div>`;
-    }).join('');
-    return `<div class="pc"><div class="hd">${av(p)}<div><b>${esc(p.n)}</b><span>${Object.entries(funcs).map(([f, k]) => esc(f) + (k > 1 ? ' ' + k + '×' : '')).join(' · ')} · ${X.length} ${X.length === 1 ? 'turno' : 'turnos'}</span></div><div class="nota"><strong style="color:${nt.nota >= 8 ? 'var(--ok)' : nt.nota >= 6 ? 'var(--warn)' : 'var(--red)'}">${nota.replace('.', ',')}</strong><small>nota da semana</small></div></div>
-  <div class="kp"><div><b>${nt.avg}%</b><span>concluído</span></div><div><b style="color:${nt.atrasos ? 'var(--red)' : 'inherit'}">${nt.atrasos}</b><span>atrasos</span></div><div><b>${String(nt.rondas).replace('.', ',')}</b><span>rondas/dia</span></div></div><div class="days" style="height:84px">${barras}</div></div>`;
+  // ---- contas da semana ----
+  let snaps = 0, noPrazo = 0, esperados = 0, rondasTot = 0, rondasMeta = 0, metaEstim = false;
+  const porPessoa = nomes.map((n) => {
+    const p = pes(n), dias7 = diasSemana.map((d) => { const S = D.dias[d] || {}, P = (S.p || {})[n]; return { d, S, P, r: resumoDoDia(S, n), ap: apareceu(P) }; });
+    const X = dias7.filter((x) => x.r), nt = notaDaSemana(X.map((x) => x.r));
+    const sn = { abertura: [], fechamento: [] }; let feitas = 0, tot = 0, rd = 0, rm = 0;
+    dias7.forEach((x) => {
+      if (!x.ap) return;
+      esperados += 2;
+      ['abertura', 'fechamento'].forEach((t) => { const s = ((x.P || {})[t] || {}).snap; if (s) { sn[t].push(s.pc); snaps++; if (!s.atraso) noPrazo++; feitas += s.feitas; tot += s.tot; } });
+      const f = funcaoDoDia(Cd, x.S, n), m = metaRondas(Cd, f), k = ((x.P || {}).rondas || []).length;
+      rd += k; rondasTot += k; if (m) { rm += m; rondasMeta += m; metaEstim = true; }
+    });
+    const med = (a) => (a.length ? a.reduce((s, y) => s + y, 0) / a.length : null);
+    return { n, p, nt, dias7, ab: med(sn.abertura), fe: med(sn.fechamento), rd, rm, feitas, tot, trab: dias7.filter((x) => x.ap).length };
+  }).filter((x) => x.trab);
+  const notas = porPessoa.filter((x) => x.nt).map((x) => x.nt.nota), notaMed = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
+  const todosPc = porPessoa.flatMap((x) => x.dias7.filter((y) => y.r).map((y) => y.r.pc));
+  const semanaPc = todosPc.length ? Math.round(todosPc.reduce((a, b) => a + b, 0) / todosPc.length) : null;
+  const Sh = D.dias[hoje] || {};
+  const hp = Cd.pessoas.map((p) => hojeProgresso(Cd, Sh, p.n, hoje)).filter(Boolean);
+  const hojePc = hp.length ? Math.round(hp.reduce((a, x) => a + x.feitas, 0) / hp.reduce((a, x) => a + x.tot, 0) * 100) : null;
+  const pont = snaps ? Math.round(noPrazo / snaps * 100) : null;
+  const vazio = !porPessoa.length;
+  // ---- pessoas ----
+  const cards = porPessoa.map((x) => {
+    const fHoje = funcaoDoDia(Cd, Sh, x.n), pcS = x.nt ? x.nt.avg : null, rondPc = x.rm ? Math.min(100, x.rd / x.rm * 100) : null;
+    const tira = x.dias7.map((y) => `<i class="${y.r ? faixa(y.r.pc) : y.ap ? 'bad' : 'nd'}" title="${DNL[diaSemana(y.d)]} ${fmt(y.d)}: ${y.r ? y.r.pc + '%' : y.ap ? 'sem envio' : 'sem registro'}"><span>${DN[diaSemana(y.d)]}</span></i>`).join('');
+    return `<div class="dc pp"><div class="pph">${av(x.p)}<div class="ppn"><b>${esc(x.n)}</b><span>${esc(week ? x.p.f : fHoje || 'Sem função hoje')} · ${x.trab} ${x.trab === 1 ? 'dia' : 'dias'}</span></div>
+    <div class="ppr">${anel(pcS, 64)}<div class="nt"><b class="mono ${x.nt ? (x.nt.nota >= 8 ? 'c-ok' : x.nt.nota >= 6 ? 'c-lo' : 'c-bad') : ''}" ${x.nt ? `data-cnt="${x.nt.nota.toFixed(1)}" data-dec="1"` : ''}>${x.nt ? num(x.nt.nota, 1) : '—'}</b><small>nota</small></div></div></div>
+    <div class="frac mono"><b class="c-${faixa(pcS)}">${x.feitas}</b> / ${x.tot} <small>tarefas na semana</small></div>
+    ${barra(x.ab, 90, 'Abertura')}${barra(rondPc, x.rm ? 100 : null, `Rondas <small class="mono">${x.rd}${x.rm ? ' / ' + x.rm + ' estim.' : ''}</small>`)}${barra(x.fe, 90, 'Fechamento')}
+    <div class="tira">${tira}</div>
+    ${week ? '' : `<div class="selos"><small>Hoje</small>${apareceu((Sh.p || {})[x.n]) ? statusTurno((Sh.p || {})[x.n], 'abertura', hoje, true, (Cd.prazo || {}).abertura, 'Abertura') + statusTurno((Sh.p || {})[x.n], 'fechamento', hoje, true, (Cd.prazo || {}).fechamento, 'Fechamento') : selo('nd', 'Sem registro hoje')}</div>`}</div>`;
   }).join('');
+  // ---- itens esquecidos ----
   const cnt = {};
   diasSemana.forEach((d) => nomes.forEach((n) => { const r = resumoDoDia(D.dias[d] || {}, n); if (r) r.esquecidos.forEach((i) => { cnt[i] = cnt[i] || { n: 0, who: {} }; cnt[i].n++; cnt[i].who[n] = 1; }); }));
   const top = Object.entries(cnt).sort((a, b) => b[1].n - a[1].n).slice(0, 8), mx = top[0] ? top[0][1].n : 1;
-  const Sh = D.dias[hoje] || {};
+  // ---- hoje, agora ----
   const rows = Cd.pessoas.map((p) => {
-    const P0 = (Sh.p || {})[p.n] || {};
-    const tg = (t) => { const s = P0[t] || {}; return s.sent ? `<span class="tag ${s.snap && s.snap.atraso ? 'lt' : 'ok'}">${s.sent}</span>` : Object.keys(s.done || {}).length ? '<span class="tag lt">em andamento</span>' : '<span class="tag no">—</span>'; };
-    return `<tr><td><b>${esc(p.n)}</b><br><small style="color:var(--mut)">${esc(funcaoDoDia(Cd, Sh, p.n) || 'sem função hoje')}</small></td><td>${tg('abertura')}</td><td>${(P0.rondas || []).length}</td><td>${tg('fechamento')}</td></tr>`;
+    const P0 = (Sh.p || {})[p.n], f = funcaoDoDia(Cd, Sh, p.n), m = metaRondas(Cd, f), k = ((P0 || {}).rondas || []);
+    const nome = `<td><b>${esc(p.n)}</b><br><small>${esc(f || 'sem função hoje')}</small></td>`;
+    if (!apareceu(P0)) return `<tr>${nome}<td colspan="3">${selo('nd', 'Sem registro hoje')}</td></tr>`;
+    return `<tr>${nome}<td>${statusTurno(P0, 'abertura', hoje, true, (Cd.prazo || {}).abertura)}</td>
+    <td><span class="mono">${k.length}${m ? '/' + m : ''}</span>${k.length ? `<br><small>últ. ${esc(k[k.length - 1])}</small>` : ''}</td><td>${statusTurno(P0, 'fechamento', hoje, true, (Cd.prazo || {}).fechamento)}</td></tr>`;
   }).join('');
+  // ---- blocos que já existiam (diário, pendências, ajudas) ----
   const ajudas = diasSemana.slice().reverse().flatMap((d) => Object.entries((D.dias[d] || {}).ajuda || {}).map(([id, a]) => {
     const x = Cd.tarefas.find((t) => t.id === id); const dono = quemNaFuncao(Cd, D.dias[d] || {}, a.f || (x && x.f)).join(', ') || a.f || (x && x.f) || '';
-    return `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(a.por)} ajudou ${esc(dono)}<small>${esc(x ? x.q : 'tarefa apagada')} · ${d === hoje ? 'hoje' : DNL[diaSemana(d)] + ' ' + fmt(d)} ${a.h}</small></div><span class="tag ${a.conf === true ? 'ok' : a.conf === false ? 'lt' : 'no'}">${a.conf === true ? 'confirmado' : a.conf === false ? 'não confirmado' : 'aguardando'}</span></div>`;
+    return `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(a.por)} ajudou ${esc(dono)}<small>${esc(x ? x.q : 'tarefa apagada')} · ${d === hoje ? 'hoje' : DNL[diaSemana(d)] + ' ' + fmt(d)} ${a.h}</small></div>${selo(a.conf === true ? 'ok' : a.conf === false ? 'lo' : 'nd', a.conf === true ? 'Confirmado' : a.conf === false ? 'Não confirmado' : 'Aguardando')}</div>`;
   })).join('');
   const val = Cd.validade || 7, venc = D.pend.filter((p) => !p.baixa && (Date.now() - p.em) / 864e5 >= val);
   const diaN = (dia) => Math.round((Date.parse(hoje + 'T12:00:00Z') - Date.parse(dia + 'T12:00:00Z')) / 864e5);
-  const dEntry = (e) => `<div class="dz ${e.priv ? 'priv' : dcls[e.tipo] || ''}"><div class="meta">${dias(diaN(e.dia))} ${e.h} · ${esc(e.por || '—')} · ${esc(e.tipo)} · ${e.priv ? '<b style="color:#7a3fb0">só para você</b>' : 'para a equipe'}</div><p>${esc(e.txt)}</p>
+  const dEntry = (e) => `<div class="dz ${e.priv ? 'priv' : dcls[e.tipo] || ''}"><div class="meta">${dias(diaN(e.dia))} ${e.h} · ${esc(e.por || '—')} · ${esc(e.tipo)} · ${e.priv ? '<b style="color:#b48ae0">só para você</b>' : 'para a equipe'}</div><p>${esc(e.txt)}</p>
   ${e.lido ? `<div class="meta" style="color:var(--ok);font-weight:700">✓ Lido ${dias(Math.floor((Date.now() - e.lido) / 864e5))} · <button class="lnk" data-dlido="${e.id}" data-on="0">desfazer</button></div>` : `<button class="btn2" style="margin-top:8px;font-size:14px" data-dlido="${e.id}" data-on="1">Li e entendi · dar baixa</button>`}</div>`;
   const naoLidos = D.diario.filter((e) => !e.lido).reverse(), lidos = D.diario.filter((e) => e.lido).reverse();
-  v.innerHTML = `<div class="ptop"><div><h1>Andamento da equipe</h1><p>${fmt(diasSemana[0])} a ${fmt(diasSemana[6])}</p></div><div class="seg"><button data-w="1" class="${week ? 'on' : ''}">Semana passada</button><button data-w="0" class="${week ? '' : 'on'}" style="grid-column:span 2">Esta semana</button></div>${botaoSair}</div>
- ${DEMO ? '<p class="demo">Demonstração: dados fictícios, apagados todo dia.</p>' : ''}
- <div class="cards">${cards || '<div class="pc"><p style="color:var(--mut);margin:0">Nenhum turno enviado nesta semana ainda.</p></div>'}</div>
- <div class="grid2"><div class="box"><h3>Itens mais esquecidos</h3>${top.map(([i, o]) => `<div class="rk"><div>${esc(i)}<small>${Object.keys(o.who).map(esc).join(', ')}</small></div><div class="b"><i style="width:${o.n / mx * 100}%"></i></div><b>${o.n}×</b></div>`).join('') || '<p>Nenhum item esquecido.</p>'}</div>
- <div class="box"><h3>Hoje, agora</h3><table><thead><tr><th>Pessoa</th><th>Abertura</th><th>Rondas</th><th>Fechamento</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Cadastre a equipe em Ajustes.</td></tr>'}</tbody></table><p class="demo" style="text-align:left">Nota = % médio concluído ÷ 10, menos 0,4 por atraso.</p></div>
- <div class="box"><h3>Diário · não lidos (${naoLidos.length})</h3>${naoLidos.map(dEntry).join('') || '<p style="color:var(--mut)">Tudo lido.</p>'}
- ${lidos.length ? `<details><summary>Lidos (${lidos.length})</summary>${lidos.map(dEntry).join('')}</details>` : ''}</div>
- <div class="box"><h3>Pendências vencidas (${venc.length})</h3><p style="color:var(--mut);font-size:14px;margin-top:-6px">Passaram de ${val} dias sem baixa e saíram da tela da equipe. Dê baixa ou renove.</p>${venc.map((p) => pendCard(p, 1)).join('') || '<p style="color:var(--mut)">Nenhuma.</p>'}</div>
- <div class="box"><h3>Trabalho em equipe na semana</h3>${ajudas || '<p class="hint" style="color:var(--mut)">Nenhuma ajuda registrada nesta semana.</p>'}</div></div>`;
+  v.innerHTML = `<div class="dtop"><div class="dtl"><h1>Andamento da equipe</h1><p>${fmt(diasSemana[0])} a ${fmt(diasSemana[6])}</p></div>
+  <button class="sair" id="sairGestao" aria-label="Sair da gestão" title="Sair da gestão"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div>
+  <div class="dclock"><span class="mono" id="relogio">${new Date().toLocaleTimeString('pt-BR', { hour12: false })}</span><span class="vivo"><i></i>Ao vivo</span>
+  <div class="seg2"><button data-w="1" class="${week ? 'on' : ''}">Semana passada</button><button data-w="0" class="${week ? '' : 'on'}">Esta semana</button></div></div>
+  ${DEMO ? '<p class="demo">Demonstração: dados fictícios, apagados todo dia.</p>' : ''}
+  <h2 class="sec">Visão geral</h2>
+  <div class="g2"><div class="dc">${anel(vazio ? 0 : semanaPc, 132, 'Checklist da semana', vazio ? 'Nenhum turno enviado ainda' : '')}</div>
+  <div class="dc">${week ? anel(null, 132, 'Hoje', 'Só na semana atual') : anel(hojePc == null ? 0 : hojePc, 132, 'Hoje', hojePc == null ? 'Ninguém começou ainda' : 'Abertura e durante · fechamento após o prazo')}</div></div>
+  <div class="g2 kpi">
+   <div class="dc"><small>Turnos enviados</small><b class="mono"><span ${snaps ? `data-cnt="${snaps}"` : ''}>${snaps}</span><i> / ${esperados || '—'}</i></b><span>2 por pessoa que registrou algo no dia</span></div>
+   <div class="dc"><small>Nota média da equipe</small><b class="mono ${notaMed == null ? '' : notaMed >= 8 ? 'c-ok' : notaMed >= 6 ? 'c-lo' : 'c-bad'}" ${notaMed == null ? '' : `data-cnt="${notaMed.toFixed(1)}" data-dec="1"`}>${num(notaMed, 1)}</b><span>% médio ÷ 10, −0,4 por atraso</span></div>
+   <div class="dc"><small>Rondas feitas</small><b class="mono"><span ${rondasTot ? `data-cnt="${rondasTot}"` : ''}>${rondasTot}</span>${rondasMeta ? `<i> / ${rondasMeta}</i>` : ''}</b><span>${metaEstim ? 'meta estimada pelo intervalo' : 'banheiro e salão'}</span></div>
+   <div class="dc"><small>Pontualidade</small><b class="mono c-${faixa(pont)}" ${pont == null ? '' : `data-cnt="${pont}" data-suf="%"`}>${pont == null ? '—' : pont + '%'}</b><span>checklists enviados no prazo</span></div>
+  </div>
+  <h2 class="sec">Desempenho por pessoa</h2>
+  <div class="pps">${cards || '<div class="dc vz">Nenhum registro nesta semana. Quando a equipe marcar o checklist, os cartões aparecem aqui.</div>'}</div>
+  <div class="cols">
+  <div><h2 class="sec">Hoje, agora</h2><div class="dc"><table class="tb"><thead><tr><th>Pessoa</th><th>Abertura</th><th>Rondas</th><th>Fechamento</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Cadastre a equipe em Ajustes.</td></tr>'}</tbody></table></div></div>
+  <div><h2 class="sec">Itens mais esquecidos</h2><div class="dc">${top.map(([i, o], k) => `<div class="rk2"><span class="pos mono">${k + 1}</span><div class="rkt"><div>${esc(i)}<small>${Object.keys(o.who).map(esc).join(', ')}</small></div><div class="trilho"><i class="bad" style="--w:${o.n / mx * 100}%;width:${o.n / mx * 100}%"></i></div></div><b class="mono">${o.n}×</b></div>`).join('') || '<p class="vz">Nenhum item esquecido nesta semana.</p>'}</div></div>
+  </div>
+  <h2 class="sec">Diário · não lidos (${naoLidos.length})</h2><div class="dc">${naoLidos.map(dEntry).join('') || '<p class="vz">Tudo lido.</p>'}${lidos.length ? `<details><summary>Lidos (${lidos.length})</summary>${lidos.map(dEntry).join('')}</details>` : ''}</div>
+  <h2 class="sec">Pendências vencidas (${venc.length})</h2><div class="dc"><p class="vz" style="margin-top:0">Passaram de ${val} dias sem baixa e saíram da tela da equipe.</p>${venc.map((p) => pendCard(p, 1)).join('') || ''}</div>
+  <h2 class="sec">Trabalho em equipe na semana</h2><div class="dc">${ajudas || '<p class="vz">Nenhuma ajuda registrada nesta semana.</p>'}</div>`;
+  animar(v);
+  if (!relogioT) relogioT = setInterval(relogio, 1000);
 }
 
 // ---------- Ajustes ----------
