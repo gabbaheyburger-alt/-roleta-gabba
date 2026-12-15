@@ -27,7 +27,7 @@ const CLIENTE = (qs.get('c') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
 let SRV = '';
 let C = null, S = {}, DIA = '', DOW = 0, PEND = [], RESOLV = [], DIARIO = [], LOJAINFO = null, DEMO = false;
 let D = null; // dados do dono (painel e ajustes), só depois do PIN
-let cur = null, tab = 'abertura', busca = '', dOk = '', week = 0, ajT = 'abertura';
+let cur = null, tab = 'abertura', busca = '', dOk = '', ajT = 'abertura';
 const chavePin = 'salao-pin-' + (CLIENTE || (LOJA === 'demo' ? 'demo' : 'grupo-gabba'));
 let pin = '', pinDig = '', criandoPin = null, erroPin = '';
 // O PIN fica guardado no navegador junto com a hora do último uso. Passou 15 minutos sem uso, ele é apagado.
@@ -151,6 +151,16 @@ function home() {
   }).join('') || '<div class="aviso"><b>Nenhuma pessoa cadastrada.</b> O dono ou gestor cadastra a equipe em <b>Ajustes</b> (com PIN).</div>';
 }
 function ring(pc) { const r = 42, c = 2 * Math.PI * r; return `<div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="${r}" stroke="#ffffff22" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="${r}" stroke="${pc == 100 ? '#3ecf7a' : '#f5f2dc'}" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pc / 100)}" style="transition:stroke-dashoffset .3s"/></svg><b>${pc}%</b></div>`; }
+// contagem até a próxima ronda (só mostra; não grava nada)
+function contagem() {
+  document.querySelectorAll('.ronda .cd').forEach((el) => {
+    const falta = +el.dataset.pm * 60 - Math.floor((Date.now() - Date.parse(DIA + 'T00:00:00Z') - 3 * 3600e3) / 1000);
+    const mm = (x) => String(x).padStart(2, '0');
+    if (falta > 0) { const h = Math.floor(falta / 3600), m = Math.floor(falta % 3600 / 60); el.textContent = 'em ' + (h ? h + ':' + mm(m) : m) + ':' + mm(falta % 60); el.classList.add('ok'); }
+    else { el.textContent = 'atrasada ' + Math.floor(-falta / 60) + ' min'; el.classList.remove('ok'); }
+  });
+}
+setInterval(contagem, 1000);
 function list() {
   const p = P(cur); if (!p) { cur = null; go('equipe'); return; }
   const r = role(cur); if (!r) { askRole(); return; }
@@ -172,7 +182,8 @@ function list() {
     let prox = null;
     if (R.length) { const m = minutosDe(R[R.length - 1]) + RD.min; prox = String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
     const iv = RD.min % 60 ? (RD.min > 60 ? Math.floor(RD.min / 60) + 'h' + RD.min % 60 : RD.min + ' minutos') : RD.min === 60 ? '1 hora' : RD.min / 60 + ' horas';
-    html += `<div class="ronda"><h3>${esc(RD.t)}</h3><p>${esc(RD.d)} A cada ${iv}. ${prox ? 'Próxima até <b>' + prox + '</b>.' : 'Nenhuma ainda hoje.'}</p><button class="rbtn" id="ronda">${esc(RD.b)}</button><div class="times">${R.map((t) => `<span>✓ ${t}</span>`).join('')}</div></div>`;
+    const pm = R.length ? (() => { let m = minutosDe(R[R.length - 1]); if (m < 300) m += 1440; return m + RD.min; })() : null;
+    html += `<div class="ronda"><h3>${esc(RD.t)}${pm != null ? `<span class="cd" data-pm="${pm}"></span>` : ''}</h3><p>${esc(RD.d)} A cada ${iv}. ${prox ? 'Próxima até <b>' + prox + '</b>.' : 'Nenhuma ainda hoje.'}</p><button class="rbtn" id="ronda">${esc(RD.b)}</button><div class="times">${R.map((t) => `<span>✓ ${t}</span>`).join('')}</div></div>`;
   }
   if (hl.length) html += `<div class="sec">Ajudar o colega</div>` + hl.map((x) => {
     const a = AJ()[x.id], d = a && a.por === cur, q = quemNaFuncao(C, S, x.f).join(', ') || x.f;
@@ -188,7 +199,7 @@ function list() {
   }).join('')).join('');
   if (!tot && !html) html = '<p class="demo">Nenhuma tarefa neste turno.</p>';
   if (s.sent) html += `<p class="sent">✓ ${TURNOS.find((t) => t[0] === tab)[1]} enviada às ${s.sent}</p>`;
-  $('#list').innerHTML = html;
+  $('#list').innerHTML = html; contagem();
   $('#sendBtn').textContent = s.sent ? 'Reenviar com alterações' : `Enviar ${TURNOS.find((t) => t[0] === tab)[1].toLowerCase()}`;
 }
 function dlg(html) { $('#dlgIn').innerHTML = html; $('#dlg').hidden = false; }
@@ -229,7 +240,9 @@ document.addEventListener('click', async (e) => {
   }
   else if (b.id === 'conf') { if (acao({ tipo: 'enviar', pessoa: cur, turno: tab })) { close(); list(); scrollTo({ top: 0, behavior: 'smooth' }); } }
   else if (Dd.k !== undefined) pinIn(Dd.k);
-  else if (Dd.w) { week = +Dd.w; painel(); }
+  else if (Dd.per) { per = Dd.per; try { sessionStorage.setItem('salao-periodo', per); } catch (er) { /* ok */ } if (D && diasDoPeriodo(D.dia).some((d) => !(d in D.dias))) { b.classList.add('carrega'); await entrarDono(true); } painel(); }
+  else if (Dd.xs) fecharFolha();
+  else if (Dd.x) folha(Dd.x);
   else if (Dd.go) location.hash = Dd.go;
   else if (b.id === 'lojaBtn' && D) {
     dlg(`<h3>Qual loja?</h3><p>Cada loja tem sua equipe, tarefas, pendências e painel. A equipe não troca de loja: cada loja usa o próprio link.</p>${D.lojas.map((l) => `<button class="person" style="margin-bottom:8px" data-loja="${l.id}"><span class="av" style="background:${l.id === LOJA ? 'var(--red)' : '#555'}">${esc(l.nome[0])}</span><span><b>${esc(l.nome)}</b><span>${l.id === LOJA ? 'aberta agora' : 'abrir'}</span></span></button>`).join('')}<div class="row"><button id="cn">Fechar</button></div>`);
@@ -336,7 +349,7 @@ async function sondarPin() {
   try { await api('dono', { pin: '' }); } catch (e) { if (e.codigo === 'sem_pin') { criandoPin = { etapa: 1 }; go(); } }
 }
 async function entrarDono(silencioso) {
-  try { D = await api('dono', { pin }); guardarPin(pin); erroPin = ''; return true; }
+  try { D = await api('dono', { pin, dias: diasPedidos() }); guardarPin(pin); erroPin = ''; return true; }
   catch (e) {
     D = null;
     if (e.codigo === 'sem_pin') { criandoPin = criandoPin || { etapa: 1 }; return false; }
@@ -373,12 +386,12 @@ function abrirLoja(id) { close(); location.href = '?loja=' + encodeURIComponent(
 const MOVE = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const faixa = (pc) => (pc == null ? 'nd' : pc >= 90 ? 'ok' : pc >= 70 ? 'lo' : 'bad');
 const num = (v, dec = 0) => (v == null ? '—' : v.toFixed(dec).replace('.', ','));
-function anel(pc, tam, rot, sub) {
+function anel(pc, tam, rot, sub, centro) {
   const r = tam / 2 - 9, c = 2 * Math.PI * r, v = pc == null ? 0 : Math.max(0, Math.min(100, pc));
   const ticks = [...Array(40)].map((_, i) => { const a = i / 40 * 2 * Math.PI; return `<line x1="${tam / 2 + Math.cos(a) * (r + 6)}" y1="${tam / 2 + Math.sin(a) * (r + 6)}" x2="${tam / 2 + Math.cos(a) * (r + 3)}" y2="${tam / 2 + Math.sin(a) * (r + 3)}"/>`; }).join('');
   return `<div class="anel ${faixa(pc)}"><svg viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}" aria-hidden="true"><g class="tk">${ticks}</g>
   <circle class="fundo" cx="${tam / 2}" cy="${tam / 2}" r="${r}"/><circle class="arco" cx="${tam / 2}" cy="${tam / 2}" r="${r}" stroke-dasharray="${c}" style="--c:${c};--o:${c * (1 - v / 100)}" stroke-dashoffset="${c * (1 - v / 100)}" transform="rotate(-90 ${tam / 2} ${tam / 2})"/></svg>
-  <b class="mono" ${pc == null ? '' : `data-cnt="${v}" data-suf="%"`}>${pc == null ? '—' : v + '%'}</b>${rot ? `<span>${rot}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</div>`;
+  <b class="mono" ${pc == null || centro ? '' : `data-cnt="${v}" data-suf="%"`}>${centro || (pc == null ? '—' : v + '%')}</b>${rot ? `<span>${rot}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</div>`;
 }
 function barra(pc, meta, txt) {
   const v = pc == null ? 0 : Math.max(0, Math.min(100, pc));
@@ -420,62 +433,150 @@ function animar(raiz) {
     requestAnimationFrame(passo);
   });
 }
+// Períodos do filtro. O servidor manda os últimos 15 dias.
+const PERIODOS = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7d', '7 dias'], ['passada', 'Semana passada'], ['14d', '14 dias'], ['mes', 'Este mês'], ['mesp', 'Mês passado']];
+const diasPedidos = () => (per === 'mes' || per === 'mesp' ? 62 : 15);
+let per = (() => { try { const v = sessionStorage.getItem('salao-periodo'); return PERIODOS.some((p) => p[0] === v) ? v : '7d'; } catch (e) { return '7d'; } })();
+function diasDoPeriodo(hoje) {
+  const faixaD = (de, ate) => [...Array(ate - de + 1)].map((_, i) => somarDias(hoje, de + i));
+  if (per === 'mes' || per === 'mesp') {
+    const dia1 = hoje.slice(0, 8) + '01', ini = per === 'mes' ? dia1 : somarDias(dia1, -1).slice(0, 8) + '01', fim = per === 'mes' ? hoje : somarDias(dia1, -1);
+    const out = []; for (let d = ini; d <= fim; d = somarDias(d, 1)) out.push(d); return out;
+  }
+  return { hoje: [hoje], ontem: [somarDias(hoje, -1)], '7d': faixaD(-6, 0), passada: faixaD(-13, -7), '14d': faixaD(-13, 0) }[per];
+}
+let EXPL = {};
+const corNota = (n) => (n == null ? '' : n >= 8 ? 'c-ok' : n >= 6 ? 'c-lo' : 'c-bad');
+const TNOME = { abertura: 'Abertura', fechamento: 'Fechamento' };
+function folha(chave) {
+  const x = EXPL[chave]; if (!x) return;
+  let s = $('#folha');
+  if (!s) { s = document.createElement('div'); s.id = 'folha'; s.innerHTML = '<button class="fbk" data-xs="1" aria-label="Fechar" tabindex="-1"></button><div class="fsh" role="dialog" aria-modal="true"><i class="fpega"></i><button class="fx" data-xs="1" aria-label="Fechar">×</button><div class="fin"></div></div>'; document.body.appendChild(s); }
+  s.querySelector('.fin').innerHTML = `<h3>${x.t}</h3>${x.h}`;
+  s.hidden = false; s.classList.remove('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('on')));
+  s.querySelector('.fin').scrollTop = 0;
+}
+function fecharFolha() { const s = $('#folha'); if (!s || s.hidden) return; s.classList.remove('on'); setTimeout(() => { s.hidden = true; }, MOVE ? 260 : 0); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
+
 function painel() {
   const v = $('#vPainel'); v.classList.add('dash'); if (!D) { v.classList.remove('dash'); v.innerHTML = pinView('Painel do dono'); return; }
-  const Cd = D.config, hoje = D.dia;
-  const diasSemana = [...Array(7)].map((_, i) => somarDias(hoje, -6 - week * 7 + i));
-  const nomes = [...new Set([...Cd.pessoas.map((p) => p.n), ...diasSemana.flatMap((d) => Object.keys((D.dias[d] || {}).p || {}))])];
+  const Cd = D.config, hoje = D.dia, diasP = diasDoPeriodo(hoje), temHoje = diasP.includes(hoje), umDia = diasP.length === 1;
+  const nomes = [...new Set([...Cd.pessoas.map((p) => p.n), ...diasP.flatMap((d) => Object.keys((D.dias[d] || {}).p || {}))])];
   const pes = (n) => Cd.pessoas.find((p) => p.n === n) || { n, f: '(saiu)', c: '#888' };
   const fmt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  // ---- contas da semana ----
+  const diaTxt = (d) => (d === hoje ? 'Hoje' : d === somarDias(hoje, -1) ? 'Ontem' : DNL[diaSemana(d)] + ' ' + fmt(d));
+  const prazoDe = (t) => (Cd.prazo || {})[t] || '';
+  const passouPrazo = (d, t) => d !== hoje || agoraMin() >= minutosDe(prazoDe(t) || '23:59');
+  const tabela = (cab, linhas) => `<table class="xt"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.join('') || `<tr><td colspan="${cab.length}" class="vz">Nada no período.</td></tr>`}</tbody></table>`;
+  EXPL = {};
+  // ---- contas do período ----
   let snaps = 0, noPrazo = 0, esperados = 0, rondasTot = 0, rondasMeta = 0, metaEstim = false;
+  const lTurnos = [], lPont = [], lRondas = [], rAtr = [], rNao = [];
   const porPessoa = nomes.map((n) => {
-    const p = pes(n), dias7 = diasSemana.map((d) => { const S = D.dias[d] || {}, P = (S.p || {})[n]; return { d, S, P, r: resumoDoDia(S, n), ap: apareceu(P) }; });
-    const X = dias7.filter((x) => x.r), nt = notaDaSemana(X.map((x) => x.r));
-    const sn = { abertura: [], fechamento: [] }; let feitas = 0, tot = 0, rd = 0, rm = 0;
-    dias7.forEach((x) => {
+    const p = pes(n), dd = diasP.map((d) => { const S = D.dias[d] || {}, P = (S.p || {})[n]; return { d, S, P, r: resumoDoDia(S, n), ap: apareceu(P) }; });
+    const X = dd.filter((x) => x.r), nt = notaDaSemana(X.map((x) => x.r));
+    const sn = { abertura: [], fechamento: [] }; let feitas = 0, tot = 0, rd = 0, rm = 0; const lDias = [], lAtr = [];
+    dd.forEach((x) => {
       if (!x.ap) return;
-      esperados += 2;
-      ['abertura', 'fechamento'].forEach((t) => { const s = ((x.P || {})[t] || {}).snap; if (s) { sn[t].push(s.pc); snaps++; if (!s.atraso) noPrazo++; feitas += s.feitas; tot += s.tot; } });
-      const f = funcaoDoDia(Cd, x.S, n), m = metaRondas(Cd, f), k = ((x.P || {}).rondas || []).length;
-      rd += k; rondasTot += k; if (m) { rm += m; rondasMeta += m; metaEstim = true; }
+      const f = funcaoDoDia(Cd, x.S, n), celulas = [];
+      ['abertura', 'fechamento'].forEach((t) => {
+        const s = (x.P || {})[t] || {}, sp = s.snap;
+        if (sp) {
+          sn[t].push(sp.pc); snaps++; esperados++; feitas += sp.feitas; tot += sp.tot;
+          if (!sp.atraso) noPrazo++; else rAtr.push({ d: x.d, n, t, min: sp.atraso }), lAtr.push(`${diaTxt(x.d)} · ${TNOME[t]} ${s.sent} (prazo ${sp.prazo}, ${sp.atraso} min depois)`);
+          lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo(sp.atraso ? 'lo' : 'ok', 'Enviado ' + s.sent)}</td></tr>`);
+          lPont.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]} ${s.sent}</td><td>${sp.atraso ? selo('lo', sp.atraso + ' min atrasado') : selo('ok', 'No prazo ' + (sp.prazo || ''))}</td></tr>`);
+          celulas.push(`${sp.feitas}/${sp.tot}`);
+        } else if (passouPrazo(x.d, t)) {
+          esperados++; celulas.push('não enviou'); rNao.push({ d: x.d, n, t });
+          lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('bad', 'Não enviado')}</td></tr>`);
+        } else { celulas.push('ainda no prazo'); lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('nd', 'No prazo até ' + prazoDe(t))}</td></tr>`); }
+      });
+      if (x.r) lDias.push(`<tr><td>${diaTxt(x.d)}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td class="mono"><b class="c-${faixa(x.r.pc)}">${x.r.pc}%</b></td></tr>`);
+      else lDias.push(`<tr><td>${diaTxt(x.d)}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td>—</td></tr>`);
+      const m = metaRondas(Cd, f), hs = ((x.P || {}).rondas || []);
+      rd += hs.length; rondasTot += hs.length; if (m) { rm += m; rondasMeta += m; metaEstim = true; }
+      if (m || hs.length) lRondas.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td class="mono">${hs.length}${m ? ' / ' + m : ''}</td><td><small>${hs.map(esc).join(' · ') || '—'}</small></td></tr>`);
     });
     const med = (a) => (a.length ? a.reduce((s, y) => s + y, 0) / a.length : null);
-    return { n, p, nt, dias7, ab: med(sn.abertura), fe: med(sn.fechamento), rd, rm, feitas, tot, trab: dias7.filter((x) => x.ap).length };
+    // explicação da nota desta pessoa
+    EXPL['p:' + n] = { t: `Nota de ${esc(n)}`, h: nt ? `<p class="xp">A nota mostra quanto do checklist a pessoa marcou como feito nos turnos que <b>enviou</b>.</p>
+      ${tabela(['Dia', 'Abertura', 'Fechamento', '% do dia'], lDias)}
+      <div class="xc"><div><span>Média dos dias</span><b class="mono">${nt.avg}%</b></div><div><span>÷ 10</span><b class="mono">${num(nt.avg / 10, 1)}</b></div>
+      <div><span>Atrasos (−0,4 cada)</span><b class="mono ${nt.atrasos ? 'c-bad' : ''}">${nt.atrasos ? '−' + num(nt.atrasos * 0.4, 1) : '0'}</b></div><div class="tot"><span>Nota</span><b class="mono ${corNota(nt.nota)}">${num(nt.nota, 1)}</b></div></div>
+      ${lAtr.length ? `<p class="xp"><b>Atrasos:</b><br>${lAtr.map(esc).join('<br>')}</p>` : ''}
+      <p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
+      : `<p class="xp">Sem nota no período: ${esc(n)} não enviou abertura nem fechamento.</p>${lDias.length ? tabela(['Dia', 'Abertura', 'Fechamento', '% do dia'], lDias) : ''}` };
+    return { n, p, nt, dd, ab: med(sn.abertura), fe: med(sn.fechamento), rd, rm, feitas, tot, trab: dd.filter((x) => x.ap).length };
   }).filter((x) => x.trab);
-  const notas = porPessoa.filter((x) => x.nt).map((x) => x.nt.nota), notaMed = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
-  const todosPc = porPessoa.flatMap((x) => x.dias7.filter((y) => y.r).map((y) => y.r.pc));
-  const semanaPc = todosPc.length ? Math.round(todosPc.reduce((a, b) => a + b, 0) / todosPc.length) : null;
+  const comNota = porPessoa.filter((x) => x.nt), notaMed = comNota.length ? comNota.reduce((a, x) => a + x.nt.nota, 0) / comNota.length : null;
+  const todosPc = porPessoa.flatMap((x) => x.dd.filter((y) => y.r).map((y) => y.r.pc));
+  const perPc = todosPc.length ? Math.round(todosPc.reduce((a, b) => a + b, 0) / todosPc.length) : null;
   const Sh = D.dias[hoje] || {};
-  const hp = Cd.pessoas.map((p) => hojeProgresso(Cd, Sh, p.n, hoje)).filter(Boolean);
-  const hojePc = hp.length ? Math.round(hp.reduce((a, x) => a + x.feitas, 0) / hp.reduce((a, x) => a + x.tot, 0) * 100) : null;
+  const hp = Cd.pessoas.map((p) => ({ n: p.n, x: hojeProgresso(Cd, Sh, p.n, hoje) })).filter((y) => y.x);
+  const hojePc = hp.length ? Math.round(hp.reduce((a, y) => a + y.x.feitas, 0) / hp.reduce((a, y) => a + y.x.tot, 0) * 100) : null;
   const pont = snaps ? Math.round(noPrazo / snaps * 100) : null;
   const vazio = !porPessoa.length;
+  const rotPer = PERIODOS.find((p) => p[0] === per)[1];
+  // ---- explicações dos cartões ----
+  EXPL.nota = { t: 'Nota média da equipe', h: comNota.length ? `<p class="xp">É a média das notas de cada pessoa no período. Toque numa pessoa abaixo para ver a conta dela.</p>
+    ${comNota.map((x) => `<button class="xrow" data-x="p:${esc(x.n)}"><span>${av(x.p)}<b>${esc(x.n)}</b></span><span class="mono">${x.nt.avg}% ÷ 10${x.nt.atrasos ? ` − ${num(x.nt.atrasos * 0.4, 1)}` : ''} = <b class="${corNota(x.nt.nota)}">${num(x.nt.nota, 1)}</b></span></button>`).join('')}
+    <div class="xc"><div class="tot"><span>Média da equipe</span><b class="mono ${corNota(notaMed)}">${num(notaMed, 1)}</b></div></div>
+    <p class="xp mut"><b>Regra da nota:</b> % de tarefas feitas nos turnos enviados ÷ 10, menos 0,4 para cada envio depois do prazo. Ex.: 92% com 1 atraso = 9,2 − 0,4 = 8,8.</p>` : '<p class="xp">Ninguém enviou turno no período ainda.</p>' };
+  EXPL.turnos = { t: 'Turnos enviados', h: `<p class="xp">Cada pessoa que trabalhou deve enviar <b>2 checklists por dia</b>: abertura e fechamento. Hoje, um turno só passa a contar como “esperado” depois do prazo dele.</p>
+    <div class="xc"><div><span>Enviados</span><b class="mono">${snaps}</b></div><div><span>Esperados</span><b class="mono">${esperados || '—'}</b></div></div>${tabela(['Dia', 'Pessoa', 'Turno', 'Situação'], lTurnos.reverse())}
+    <p class="xp mut">O app ainda não tem a escala: “trabalhou” = marcou alguma coisa no dia. Quem faltou e não marcou nada não aparece aqui.</p>` };
+  const fR = (Cd.funcoes || []).filter((f) => f.ronda && f.ronda.min);
+  EXPL.rondas = { t: 'Rondas feitas', h: `<p class="xp">Cada toque no botão de ronda (banheiro, salão) conta 1.</p>${tabela(['Dia', 'Pessoa', 'Feitas', 'Horários'], lRondas.reverse())}
+    <p class="xp mut"><b>Meta estimada:</b> ${fR.length ? fR.map((f) => `${esc(f.n)} a cada ${f.ronda.min} min`).join(', ') : 'nenhuma função com ronda'}, entre o prazo da abertura (${esc(prazoDe('abertura') || '—')}) e o do fechamento (${esc(prazoDe('fechamento') || '—')}). É estimativa: o app não sabe o horário real de cada pessoa.</p>` };
+  EXPL.pont = { t: 'Pontualidade', h: `<p class="xp">Dos checklists enviados, quantos chegaram até o prazo. Prazos: abertura até <b>${esc(prazoDe('abertura') || '—')}</b>, fechamento até <b>${esc(prazoDe('fechamento') || '—')}</b>.</p>
+    <div class="xc"><div><span>No prazo</span><b class="mono c-ok">${noPrazo}</b></div><div><span>Atrasados</span><b class="mono ${snaps - noPrazo ? 'c-bad' : ''}">${snaps - noPrazo}</b></div><div class="tot"><span>${noPrazo} ÷ ${snaps || 0}</span><b class="mono c-${faixa(pont)}">${pont == null ? '—' : pont + '%'}</b></div></div>${tabela(['Dia', 'Pessoa', 'Envio', 'Situação'], lPont.reverse())}
+    <p class="xp mut">Cada atraso também tira 0,4 da nota de quem enviou.</p>` };
+  EXPL.per = { t: `Checklist · ${rotPer}`, h: perPc == null ? '<p class="xp">Nenhum turno enviado no período.</p>' : `<p class="xp">Média do “% do dia” de todo mundo, só com turnos enviados.</p>
+    ${porPessoa.filter((x) => x.nt).map((x) => `<button class="xrow" data-x="p:${esc(x.n)}"><span>${av(x.p)}<b>${esc(x.n)}</b></span><span class="mono"><b class="c-${faixa(x.nt.avg)}">${x.nt.avg}%</b> ›</span></button>`).join('')}` };
+  EXPL.hoje = { t: 'Hoje, até agora', h: hp.length ? `<p class="xp">Tarefas marcadas hoje (abertura e durante). O fechamento só entra depois de enviado ou do prazo (${esc(prazoDe('fechamento') || '—')}), para não puxar a % para baixo antes da hora.</p>
+    ${hp.map((y) => `<div class="xrow"><span>${av(pes(y.n))}<b>${esc(y.n)}</b></span><span class="mono">${y.x.feitas} / ${y.x.tot} · <b class="c-${faixa(y.x.feitas / y.x.tot * 100)}">${Math.round(y.x.feitas / y.x.tot * 100)}%</b></span></div>`).join('')}` : '<p class="xp">Ninguém marcou nada hoje ainda.</p>' };
   // ---- pessoas ----
-  const cards = porPessoa.map((x) => {
+  const cards = porPessoa.map((x, k) => {
     const fHoje = funcaoDoDia(Cd, Sh, x.n), pcS = x.nt ? x.nt.avg : null, rondPc = x.rm ? Math.min(100, x.rd / x.rm * 100) : null;
-    const tira = x.dias7.map((y) => `<i class="${y.r ? faixa(y.r.pc) : y.ap ? 'bad' : 'nd'}" title="${DNL[diaSemana(y.d)]} ${fmt(y.d)}: ${y.r ? y.r.pc + '%' : y.ap ? 'sem envio' : 'sem registro'}"><span>${DN[diaSemana(y.d)]}</span></i>`).join('');
-    return `<div class="dc pp"><div class="pph">${av(x.p)}<div class="ppn"><b>${esc(x.n)}</b><span>${esc(week ? x.p.f : fHoje || 'Sem função hoje')} · ${x.trab} ${x.trab === 1 ? 'dia' : 'dias'}</span></div>
-    <div class="ppr">${anel(pcS, 64)}<div class="nt"><b class="mono ${x.nt ? (x.nt.nota >= 8 ? 'c-ok' : x.nt.nota >= 6 ? 'c-lo' : 'c-bad') : ''}" ${x.nt ? `data-cnt="${x.nt.nota.toFixed(1)}" data-dec="1"` : ''}>${x.nt ? num(x.nt.nota, 1) : '—'}</b><small>nota</small></div></div></div>
-    <div class="frac mono"><b class="c-${faixa(pcS)}">${x.feitas}</b> / ${x.tot} <small>tarefas na semana</small></div>
-    ${barra(x.ab, 90, 'Abertura')}${barra(rondPc, x.rm ? 100 : null, `Rondas <small class="mono">${x.rd}${x.rm ? ' / ' + x.rm + ' estim.' : ''}</small>`)}${barra(x.fe, 90, 'Fechamento')}
-    <div class="tira">${tira}</div>
-    ${week ? '' : `<div class="selos"><small>Hoje</small>${apareceu((Sh.p || {})[x.n]) ? statusTurno((Sh.p || {})[x.n], 'abertura', hoje, true, (Cd.prazo || {}).abertura, 'Abertura') + statusTurno((Sh.p || {})[x.n], 'fechamento', hoje, true, (Cd.prazo || {}).fechamento, 'Fechamento') : selo('nd', 'Sem registro hoje')}</div>`}</div>`;
+    const longo = x.dd.length > 14;
+    const tira = umDia ? '' : `<div class="tira ${longo ? 'fina' : ''}" style="grid-template-columns:repeat(${x.dd.length},1fr)">${x.dd.map((y) => `<i class="${y.r ? faixa(y.r.pc) : y.ap ? 'bad' : 'nd'}" title="${DNL[diaSemana(y.d)]} ${fmt(y.d)}: ${y.r ? y.r.pc + '%' : y.ap ? 'sem envio' : 'sem registro'}">${longo ? '' : `<span>${DN[diaSemana(y.d)]}</span>`}</i>`).join('')}</div>`;
+    const funcTxt = temHoje && fHoje ? fHoje : (x.dd.map((y) => funcaoDoDia(Cd, y.S, x.n)).filter(Boolean)[0] || x.p.f);
+    const selosHoje = temHoje ? `<div class="selos">${apareceu((Sh.p || {})[x.n]) ? statusTurno((Sh.p || {})[x.n], 'abertura', hoje, true, prazoDe('abertura'), 'Abertura') + statusTurno((Sh.p || {})[x.n], 'fechamento', hoje, true, prazoDe('fechamento'), 'Fechamento') : selo('nd', 'Sem registro hoje')}</div>` : '';
+    const E = EXPL['p:' + x.n];
+    E.h = `<div class="xdet">${barra(x.ab, 90, 'Abertura')}${barra(rondPc, x.rm ? 100 : null, `Rondas <small class="mono">${x.rd}${x.rm ? ' / ' + x.rm + ' estim.' : ''}</small>`)}${barra(x.fe, 90, 'Fechamento')}${tira}</div>` + E.h;
+    const v2 = pcS == null ? 0 : pcS;
+    return `<button class="dc pp flut" style="--i:${k + 6}" data-x="p:${esc(x.n)}"><div class="pph">${av(x.p)}<div class="ppn"><b>${esc(x.n)}</b><span>${esc(funcTxt)} · nota <b class="mono ${corNota(x.nt && x.nt.nota)}">${x.nt ? num(x.nt.nota, 1) : '—'}</b></span></div>
+    <b class="mono pcp c-${faixa(pcS)}" ${pcS == null ? '' : `data-cnt="${pcS}" data-suf="%"`}>${pcS == null ? '—' : pcS + '%'}</b></div>
+    <div class="trilho neon"><i class="${faixa(pcS)}" style="--w:${v2}%;width:${v2}%"></i></div>
+    <div class="ppf"><span class="mono">${x.feitas}/${x.tot} tarefas · ${x.trab} ${x.trab === 1 ? 'dia' : 'dias'}</span><span class="ver">Ver cálculo ›</span></div>${selosHoje}</button>`;
   }).join('');
-  // ---- itens esquecidos ----
+  // ---- itens não feitos (esqueceu × avisou falta) ----
   const cnt = {};
-  diasSemana.forEach((d) => nomes.forEach((n) => { const r = resumoDoDia(D.dias[d] || {}, n); if (r) r.esquecidos.forEach((i) => { cnt[i] = cnt[i] || { n: 0, who: {} }; cnt[i].n++; cnt[i].who[n] = 1; }); }));
-  const top = Object.entries(cnt).sort((a, b) => b[1].n - a[1].n).slice(0, 8), mx = top[0] ? top[0][1].n : 1;
+  diasP.forEach((d) => nomes.forEach((n) => ['abertura', 'fechamento'].forEach((t) => {
+    const s = ((((D.dias[d] || {}).p || {})[n] || {})[t]) || {}, sp = s.snap; if (!sp) return;
+    const add = (q, tipo, mot) => { const o = cnt[q] = cnt[q] || { esq: 0, falta: 0, oc: [] }; o[tipo]++; o.oc.push({ d, n, t, h: s.sent, tipo, mot }); };
+    (sp.nao || []).forEach((q) => add(q, 'esq'));
+    (sp.faltas || []).forEach((y) => add(y.q, 'falta', y.m));
+  })));
+  const top = Object.entries(cnt).sort((a, b) => (b[1].esq + b[1].falta) - (a[1].esq + a[1].falta)).slice(0, 10), mx = top[0] ? top[0][1].esq + top[0][1].falta : 1;
+  top.forEach(([q, o], k) => {
+    EXPL['e:' + k] = { t: esc(q), h: `<div class="xc"><div><span>Esqueceu de marcar</span><b class="mono c-bad">${o.esq}</b></div><div><span>Avisou falta</span><b class="mono c-lo">${o.falta}</b></div></div>
+      <p class="xp"><b>Esqueceu</b> = enviou o checklist com este item sem marcar nada (nem feito, nem falta).<br><b>Avisou falta</b> = tocou em “Falta?” e escolheu o motivo. Não é esquecimento: é um aviso de que não deu para fazer.</p>
+      ${o.oc.slice().reverse().map((y) => `<div class="xoc ${y.tipo}"><div><b>${diaTxt(y.d)}</b> · ${TNOME[y.t]} · ${esc(y.n)}</div><small>${y.tipo === 'esq' ? `Enviou às ${esc(y.h)} sem marcar este item` : `Avisou falta: ${esc(y.mot)}`}</small></div>`).join('')}
+      <p class="xp mut">Os dois contam como “não feito” na nota.</p>` };
+  });
   // ---- hoje, agora ----
   const rows = Cd.pessoas.map((p) => {
     const P0 = (Sh.p || {})[p.n], f = funcaoDoDia(Cd, Sh, p.n), m = metaRondas(Cd, f), k = ((P0 || {}).rondas || []);
     const nome = `<td><b>${esc(p.n)}</b><br><small>${esc(f || 'sem função hoje')}</small></td>`;
     if (!apareceu(P0)) return `<tr>${nome}<td colspan="3">${selo('nd', 'Sem registro hoje')}</td></tr>`;
-    return `<tr>${nome}<td>${statusTurno(P0, 'abertura', hoje, true, (Cd.prazo || {}).abertura)}</td>
-    <td><span class="mono">${k.length}${m ? '/' + m : ''}</span>${k.length ? `<br><small>últ. ${esc(k[k.length - 1])}</small>` : ''}</td><td>${statusTurno(P0, 'fechamento', hoje, true, (Cd.prazo || {}).fechamento)}</td></tr>`;
+    return `<tr>${nome}<td>${statusTurno(P0, 'abertura', hoje, true, prazoDe('abertura'))}</td>
+    <td><span class="mono">${k.length}${m ? '/' + m : ''}</span>${k.length ? `<br><small>últ. ${esc(k[k.length - 1])}</small>` : ''}</td><td>${statusTurno(P0, 'fechamento', hoje, true, prazoDe('fechamento'))}</td></tr>`;
   }).join('');
   // ---- blocos que já existiam (diário, pendências, ajudas) ----
-  const ajudas = diasSemana.slice().reverse().flatMap((d) => Object.entries((D.dias[d] || {}).ajuda || {}).map(([id, a]) => {
+  const ajudas = diasP.slice().reverse().flatMap((d) => Object.entries((D.dias[d] || {}).ajuda || {}).map(([id, a]) => {
     const x = Cd.tarefas.find((t) => t.id === id); const dono = quemNaFuncao(Cd, D.dias[d] || {}, a.f || (x && x.f)).join(', ') || a.f || (x && x.f) || '';
     return `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(a.por)} ajudou ${esc(dono)}<small>${esc(x ? x.q : 'tarefa apagada')} · ${d === hoje ? 'hoje' : DNL[diaSemana(d)] + ' ' + fmt(d)} ${a.h}</small></div>${selo(a.conf === true ? 'ok' : a.conf === false ? 'lo' : 'nd', a.conf === true ? 'Confirmado' : a.conf === false ? 'Não confirmado' : 'Aguardando')}</div>`;
   })).join('');
@@ -484,29 +585,37 @@ function painel() {
   const dEntry = (e) => `<div class="dz ${e.priv ? 'priv' : dcls[e.tipo] || ''}"><div class="meta">${dias(diaN(e.dia))} ${e.h} · ${esc(e.por || '—')} · ${esc(e.tipo)} · ${e.priv ? '<b style="color:#b48ae0">só para você</b>' : 'para a equipe'}</div><p>${esc(e.txt)}</p>
   ${e.lido ? `<div class="meta" style="color:var(--ok);font-weight:700">✓ Lido ${dias(Math.floor((Date.now() - e.lido) / 864e5))} · <button class="lnk" data-dlido="${e.id}" data-on="0">desfazer</button></div>` : `<button class="btn2" style="margin-top:8px;font-size:14px" data-dlido="${e.id}" data-on="1">Li e entendi · dar baixa</button>`}</div>`;
   const naoLidos = D.diario.filter((e) => !e.lido).reverse(), lidos = D.diario.filter((e) => e.lido).reverse();
-  v.innerHTML = `<div class="dtop"><div class="dtl"><h1>Andamento da equipe</h1><p>${fmt(diasSemana[0])} a ${fmt(diasSemana[6])}</p></div>
+  const kpi = (i, x, rot, valor, sub) => `<button class="dc flut" style="--i:${i}" data-x="${x}"><small>${rot}</small>${valor}<span>${sub}</span><em class="tq" aria-hidden="true">?</em></button>`;
+  const rondPcT = rondasMeta ? Math.min(100, Math.round(rondasTot / rondasMeta * 100)) : null;
+  const dial = (i, x, pc, rot, centro) => `<button class="dial flut" style="--i:${i}" data-x="${x}">${anel(pc, 104, '', '', centro)}<span>${rot}</span></button>`;
+  const dials = `<div class="dials">${temHoje && umDia ? dial(0, 'hoje', hojePc, 'Checklist') : dial(0, 'per', perPc, 'Checklist')}${dial(1, 'rondas', rondPcT, 'Rondas', rondasMeta ? `${rondasTot}/${rondasMeta}` : String(rondasTot || '—'))}${dial(2, 'pont', pont, 'No prazo')}</div>`;
+  // resumo em frases, só com o que foi registrado
+  const frases = [];
+  rAtr.slice(-2).reverse().forEach((y) => frases.push(`<b>${esc(y.n)}</b> enviou a ${TNOME[y.t].toLowerCase()} <b class="c-lo">${y.min} min atrasada</b> (${diaTxt(y.d).toLowerCase()}).`));
+  if (rNao.length) frases.push(`<b class="c-bad">${rNao.length} ${rNao.length === 1 ? 'turno não foi enviado' : 'turnos não foram enviados'}</b>: ${[...new Set(rNao.map((y) => y.n))].map(esc).join(', ')}.`);
+  if (top[0] && top[0][1].esq) frases.push(`“${esc(top[0][0])}” ficou sem marcar <b class="c-bad">${top[0][1].esq}×</b>.`);
+  if (rondasMeta && rondPcT < 80) frases.push(`Rondas abaixo da meta estimada: <b class="c-lo">${rondasTot} de ${rondasMeta}</b>.`);
+  if (!frases.length) frases.push(snaps ? '<b class="c-ok">Tudo em dia:</b> turnos enviados no prazo e nada esquecido.' : temHoje && umDia ? 'Ninguém enviou checklist hoje ainda.' : 'Nenhum envio no período.');
+  v.innerHTML = `<div class="dtop"><div class="dtl"><h1>${umDia && temHoje ? 'Hoje no salão' : 'Andamento da equipe'}</h1><p>${umDia ? diaTxt(diasP[0]) + ' · ' + fmt(diasP[0]) : fmt(diasP[0]) + ' a ' + fmt(diasP[diasP.length - 1])}</p>
+  <span class="vivo"><i></i>AO VIVO <span class="mono" id="relogio">${new Date().toLocaleTimeString('pt-BR', { hour12: false })}</span></span></div>
   <button class="sair" id="sairGestao" aria-label="Sair da gestão" title="Sair da gestão"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div>
-  <div class="dclock"><span class="mono" id="relogio">${new Date().toLocaleTimeString('pt-BR', { hour12: false })}</span><span class="vivo"><i></i>Ao vivo</span>
-  <div class="seg2"><button data-w="1" class="${week ? 'on' : ''}">Semana passada</button><button data-w="0" class="${week ? '' : 'on'}">Esta semana</button></div></div>
+  ${dials}
+  <div class="per" role="tablist" aria-label="Período">${PERIODOS.map(([k, l]) => `<button role="tab" data-per="${k}" class="${k === per ? 'on' : ''}" aria-selected="${k === per}">${l}</button>`).join('')}</div>
   ${DEMO ? '<p class="demo">Demonstração: dados fictícios, apagados todo dia.</p>' : ''}
-  <h2 class="sec">Visão geral</h2>
-  <div class="g2"><div class="dc">${anel(vazio ? 0 : semanaPc, 132, 'Checklist da semana', vazio ? 'Nenhum turno enviado ainda' : '')}</div>
-  <div class="dc">${week ? anel(null, 132, 'Hoje', 'Só na semana atual') : anel(hojePc == null ? 0 : hojePc, 132, 'Hoje', hojePc == null ? 'Ninguém começou ainda' : 'Abertura e durante · fechamento após o prazo')}</div></div>
+  <div class="dc resumo flut" style="--i:3"><small>Resumo</small>${frases.slice(0, 4).map((f) => `<p>${f}</p>`).join('')}</div>
   <div class="g2 kpi">
-   <div class="dc"><small>Turnos enviados</small><b class="mono"><span ${snaps ? `data-cnt="${snaps}"` : ''}>${snaps}</span><i> / ${esperados || '—'}</i></b><span>2 por pessoa que registrou algo no dia</span></div>
-   <div class="dc"><small>Nota média da equipe</small><b class="mono ${notaMed == null ? '' : notaMed >= 8 ? 'c-ok' : notaMed >= 6 ? 'c-lo' : 'c-bad'}" ${notaMed == null ? '' : `data-cnt="${notaMed.toFixed(1)}" data-dec="1"`}>${num(notaMed, 1)}</b><span>% médio ÷ 10, −0,4 por atraso</span></div>
-   <div class="dc"><small>Rondas feitas</small><b class="mono"><span ${rondasTot ? `data-cnt="${rondasTot}"` : ''}>${rondasTot}</span>${rondasMeta ? `<i> / ${rondasMeta}</i>` : ''}</b><span>${metaEstim ? 'meta estimada pelo intervalo' : 'banheiro e salão'}</span></div>
-   <div class="dc"><small>Pontualidade</small><b class="mono c-${faixa(pont)}" ${pont == null ? '' : `data-cnt="${pont}" data-suf="%"`}>${pont == null ? '—' : pont + '%'}</b><span>checklists enviados no prazo</span></div>
+   ${kpi(4, 'turnos', 'Turnos enviados', `<b class="mono"><span ${snaps ? `data-cnt="${snaps}"` : ''}>${snaps}</span><i> / ${esperados || '—'}</i></b>`, 'abertura + fechamento')}
+   ${kpi(5, 'nota', 'Nota média', `<b class="mono ${corNota(notaMed)}" ${notaMed == null ? '' : `data-cnt="${notaMed.toFixed(1)}" data-dec="1"`}>${num(notaMed, 1)}</b>`, 'de 0 a 10 · ver a conta')}
   </div>
   <h2 class="sec">Desempenho por pessoa</h2>
-  <div class="pps">${cards || '<div class="dc vz">Nenhum registro nesta semana. Quando a equipe marcar o checklist, os cartões aparecem aqui.</div>'}</div>
+  <div class="pps">${cards || `<div class="dc vz">Nenhum registro ${umDia ? 'neste dia' : 'no período'}. Quando a equipe marcar o checklist, os cartões aparecem aqui.</div>`}</div>
   <div class="cols">
-  <div><h2 class="sec">Hoje, agora</h2><div class="dc"><table class="tb"><thead><tr><th>Pessoa</th><th>Abertura</th><th>Rondas</th><th>Fechamento</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Cadastre a equipe em Ajustes.</td></tr>'}</tbody></table></div></div>
-  <div><h2 class="sec">Itens mais esquecidos</h2><div class="dc">${top.map(([i, o], k) => `<div class="rk2"><span class="pos mono">${k + 1}</span><div class="rkt"><div>${esc(i)}<small>${Object.keys(o.who).map(esc).join(', ')}</small></div><div class="trilho"><i class="bad" style="--w:${o.n / mx * 100}%;width:${o.n / mx * 100}%"></i></div></div><b class="mono">${o.n}×</b></div>`).join('') || '<p class="vz">Nenhum item esquecido nesta semana.</p>'}</div></div>
+  ${temHoje ? `<div><h2 class="sec">Hoje, agora</h2><div class="dc"><table class="tb"><thead><tr><th>Pessoa</th><th>Abertura</th><th>Rondas</th><th>Fechamento</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Cadastre a equipe em Ajustes.</td></tr>'}</tbody></table></div></div>` : ''}
+  <div><h2 class="sec">Itens não feitos <small>toque para ver quando e quem</small></h2><div class="dc">${top.map(([q, o], k) => `<button class="rk2" data-x="e:${k}"><span class="pos mono">${k + 1}</span><div class="rkt"><div>${esc(q)}<small>${[...new Set(o.oc.map((y) => y.n))].map(esc).join(', ')} · ${o.esq ? `<span class="c-bad">${o.esq} esqueceu</span>` : ''}${o.esq && o.falta ? ' · ' : ''}${o.falta ? `<span class="c-lo">${o.falta} avisou falta</span>` : ''}</small></div><div class="trilho dupla"><i class="bad" style="--w:${o.esq / mx * 100}%;width:${o.esq / mx * 100}%"></i><i class="lo" style="--w:${o.falta / mx * 100}%;width:${o.falta / mx * 100}%"></i></div></div><b class="mono">${o.esq + o.falta}×</b></button>`).join('') || `<p class="vz">Nada ficou para trás ${umDia ? 'neste dia' : 'no período'}.</p>`}</div></div>
   </div>
   <h2 class="sec">Diário · não lidos (${naoLidos.length})</h2><div class="dc">${naoLidos.map(dEntry).join('') || '<p class="vz">Tudo lido.</p>'}${lidos.length ? `<details><summary>Lidos (${lidos.length})</summary>${lidos.map(dEntry).join('')}</details>` : ''}</div>
   <h2 class="sec">Pendências vencidas (${venc.length})</h2><div class="dc"><p class="vz" style="margin-top:0">Passaram de ${val} dias sem baixa e saíram da tela da equipe.</p>${venc.map((p) => pendCard(p, 1)).join('') || ''}</div>
-  <h2 class="sec">Trabalho em equipe na semana</h2><div class="dc">${ajudas || '<p class="vz">Nenhuma ajuda registrada nesta semana.</p>'}</div>`;
+  <h2 class="sec">Trabalho em equipe ${umDia ? 'no dia' : 'no período'}</h2><div class="dc">${ajudas || `<p class="vz">Nenhuma ajuda registrada ${umDia ? 'neste dia' : 'no período'}.</p>`}</div>`;
   animar(v);
   if (!relogioT) relogioT = setInterval(relogio, 1000);
 }
