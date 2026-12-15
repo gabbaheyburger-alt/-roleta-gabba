@@ -116,6 +116,14 @@ await teste('prazo de fim de semana vale nos dias marcados e passa da meia-noite
   igual(minPrazo('00:30'), 1470);
   igual(limparConfig({ ...d.config, prazoFds: { dias: [] } }).prazoFds, undefined);
 });
+await teste('logo da loja: salva, aparece para a equipe e pode ser tirada', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  igual((await chamar('dono-logo', { loja: 'gabba', pin: '4321', id: 'gabba', logo: 'data:text/html;base64,AAAA' })).status, 400);
+  await chamar('dono-logo', { loja: 'gabba', pin: '4321', id: 'gabba', logo: png });
+  igual((await chamar('estado', { loja: 'gabba' })).loja.logo, png);
+  await chamar('dono-logo', { loja: 'gabba', pin: '4321', id: 'gabba', logo: null });
+  igual((await chamar('estado', { loja: 'gabba' })).loja.logo, undefined);
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });

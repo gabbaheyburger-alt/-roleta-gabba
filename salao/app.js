@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214e'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214f'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -117,7 +117,9 @@ function redesenhar() {
   if (!$('#vList').hidden && cur) list(); else if (r === 'equipe') home(); else if (r === 'pendencias') pendencias(); else if (r === 'diario') diario();
 }
 function marca() {
-  $('#lojaNome').textContent = LOJAINFO.nome; $('#logo').textContent = LOJAINFO.nome[0].toUpperCase();
+  $('#lojaNome').textContent = LOJAINFO.nome;
+  const lg = $('#logo'); lg.classList.toggle('img', !!LOJAINFO.logo);
+  if (LOJAINFO.logo) lg.innerHTML = `<img src="${LOJAINFO.logo}" alt="">`; else lg.textContent = LOJAINFO.nome[0].toUpperCase();
   document.title = 'Checklist · ' + LOJAINFO.nome;
   $('#hoje').textContent = new Date(DIA + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   $('#demoAviso').hidden = !DEMO;
@@ -620,6 +622,22 @@ function painel() {
   if (!relogioT) relogioT = setInterval(relogio, 1000);
 }
 
+// Logo da loja: reduz no celular para 192 px antes de enviar (fica leve para a equipe baixar).
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'logoArq' || !e.target.files[0]) return;
+  const id = e.target.dataset.lojaId, arq = e.target.files[0];
+  try {
+    const url = URL.createObjectURL(arq), img = new Image();
+    await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = url; });
+    const L = 192, k = Math.min(1, L / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+    const cv = document.createElement('canvas'); cv.width = L; cv.height = L; const g = cv.getContext('2d');
+    g.drawImage(img, (L - w) / 2, (L - h) / 2, w, h); URL.revokeObjectURL(url);
+    let dado = cv.toDataURL('image/webp', 0.9); if (!dado.startsWith('data:image/webp')) dado = cv.toDataURL('image/png');
+    if (dado.length > 120000) dado = cv.toDataURL('image/jpeg', 0.85);
+    close(); await donoAcao('dono-logo', { id, logo: dado }, 'Logo salva'); location.reload();
+  } catch (er) { toast('Não consegui ler essa imagem. Tente outra.', true); }
+});
+
 // ---------- Ajustes ----------
 let salvando = Promise.resolve();
 function salvarC(redes = true) {
@@ -642,7 +660,7 @@ function ajustes() {
  <div class="ptop"><div><h1>Ajustes</h1><p>Pessoas, funções e quem faz cada tarefa. Tudo salva na hora e vale para todos os celulares.</p></div>${botaoSair}</div>
  ${Cd.modelo || semEquipe ? `<div class="note" style="margin:10px 0"><b>${esc(LOJAINFO.nome)}</b> ${Cd.modelo ? 'começou com as tarefas do Gabba como modelo. ' : ''}Cadastre a equipe${Cd.modelo ? ' e revise as tarefas e os prazos desta loja' : ''}.</div>` : ''}
  <h2>Lojas</h2><p class="hint">Você está ajustando: <b>${esc(LOJAINFO.nome)}</b>. Toque em Abrir para ajustar outra. A equipe não troca de loja: cada loja usa o próprio link.</p>
- ${D.lojas.map((l) => `<div class="rowp" style="flex-wrap:wrap"><span class="av" style="background:${l.id === LOJA ? 'var(--red)' : '#555'}">${esc(l.nome[0])}</span><b>${esc(l.nome)}</b><button class="btn2" data-lren="${l.id}">Renomear</button>${l.id === LOJA ? '' : `<button class="btn2" data-loja="${l.id}">Abrir</button>`}<span class="links" style="flex-basis:100%">${esc(linkLoja(l.id))}</span></div>`).join('')}
+ ${D.lojas.map((l) => `<div class="rowp lj" style="flex-wrap:wrap">${l.logo ? `<span class="av lg"><img src="${l.logo}" alt=""></span>` : `<span class="av" style="background:${l.id === LOJA ? 'var(--red)' : '#555'}">${esc(l.nome[0])}</span>`}<b>${esc(l.nome)}</b><button class="btn2" data-llogo="${l.id}">Logo</button><button class="btn2" data-lren="${l.id}">Renomear</button>${l.id === LOJA ? '' : `<button class="btn2" data-loja="${l.id}">Abrir</button>`}<span class="links" style="flex-basis:100%">${esc(linkLoja(l.id))}</span></div>`).join('')}
  ${DEMO ? '' : '<div class="add"><input type="text" id="novaLoja" placeholder="Nova loja" maxlength="40"><button id="addL">Adicionar loja</button></div>'}
  <p class="hint" style="margin-top:8px"><a class="lnk" href="qr.html" target="_blank" rel="noopener">QR code das lojas para imprimir</a></p>
  <h2>Pessoas</h2><p class="hint">Função fixa ou Folguista (escolhe a função no dia em que cobre a folga). Remover alguém não apaga o histórico.</p>
@@ -733,6 +751,15 @@ async function aj(b, Dd) {
   else if (b.id === 'reset') dlg(`<h3>Voltar ao início?</h3><p>Funções, rondas, tarefas e prazos desta loja voltam para a configuração original. As pessoas cadastradas continuam.</p><div class="row"><button id="cn">Cancelar</button><button class="pri" id="resok">Voltar</button></div>`);
   else if (b.id === 'resok') { close(); await donoAcao('dono-reset', {}, 'Configuração inicial de volta'); }
   else if (b.id === 'addL') { const nm = $('#novaLoja').value.trim(); if (!nm) return; await donoAcao('dono-lojas', { op: 'nova', nome: nm }, 'Loja criada'); }
+  else if (Dd.llogo) {
+    const l = D.lojas.find((x) => x.id === Dd.llogo);
+    dlg(`<h3>Logo · ${esc(l.nome)}</h3><p>Aparece no lugar da letra, no topo do app desta loja. Use uma imagem quadrada (PNG ou JPG).</p>
+    <div class="logoprev">${l.logo ? `<img src="${l.logo}" alt="">` : `<span>${esc(l.nome[0])}</span>`}</div>
+    <input type="file" id="logoArq" accept="image/png,image/jpeg,image/webp" hidden data-loja-id="${l.id}">
+    <div class="row" style="margin-top:14px">${l.logo ? `<button data-logodel="${l.id}">Tirar logo</button>` : '<button id="cn">Cancelar</button>'}<button class="pri" id="logoEsc">Escolher imagem</button></div>`);
+  }
+  else if (b.id === 'logoEsc') $('#logoArq').click();
+  else if (Dd.logodel) { close(); await donoAcao('dono-logo', { id: Dd.logodel, logo: null }, 'Logo removida'); location.reload(); }
   else if (Dd.lren) { const l = D.lojas.find((x) => x.id === Dd.lren); dlg(`<h3>Renomear loja</h3><label>Nome</label><input type="text" id="lnome" value="${esc(l.nome)}" maxlength="40"><div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri" data-lrok="${l.id}">Salvar</button></div>`); }
   else if (Dd.lrok) { const nm = $('#lnome').value.trim(); close(); if (nm) { await donoAcao('dono-lojas', { op: 'renomear', id: Dd.lrok, nome: nm }, 'Nome salvo'); } }
   else if (b.id === 'trocaPin') dlg(`<h3>Trocar o PIN</h3><label>PIN novo (4 números)</label><input type="text" id="pinNovo" inputmode="numeric" maxlength="4" autocomplete="off"><div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri" id="pinOk">Salvar</button></div>`);
