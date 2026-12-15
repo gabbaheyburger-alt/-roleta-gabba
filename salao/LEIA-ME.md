@@ -156,3 +156,6 @@ Nesta etapa, só a documentação. Quando você comprar o domínio:
   Cada um usa a loja do próprio Hub. Fica para quando você liberar a atualização daquele Worker.
 - **Checklist antigo do salão** (`checklist/salao.js`, Recepção e Garçom no formulário Google): continua no ar até você testar o novo. Depois, é só trocar o link da equipe.
 - **Checklist da cozinha** (`checklist/`): não foi alterado.
+
+## Versão (para o celular baixar a atualização)
+A cada mudança em `app.js`, `estilo.css` ou `assistente/salao-regras.js`, troque o `?v=` nos 3 lugares: `index.html` (2×) e a linha do `import` no topo do `app.js`.

@@ -66,7 +66,10 @@ export class SalaoDB {
     this.sql.exec('INSERT INTO config (cliente, loja, dados, versao) VALUES (?, ?, ?, 1)', cliente, id, JSON.stringify(novaConfig(modelo)));
     return true;
   }
-  lojas(cliente) { return this.sql.exec('SELECT id, nome FROM lojas WHERE cliente = ? ORDER BY criado', cliente).toArray(); }
+  lojas(cliente) {
+    return this.sql.exec('SELECT id, nome FROM lojas WHERE cliente = ? ORDER BY criado', cliente).toArray()
+      .map((l) => { const logo = this.meta('logo:' + cliente + ':' + l.id); return logo ? { ...l, logo } : l; });
+  }
   config(cliente, loja) { const r = this.sql.exec('SELECT dados FROM config WHERE cliente = ? AND loja = ?', cliente, loja).toArray(); return r.length ? JSON.parse(r[0].dados) : null; }
   salvarConfig(cliente, loja, c) { this.sql.exec('UPDATE config SET dados = ?, versao = versao + 1 WHERE cliente = ? AND loja = ?', JSON.stringify(c), cliente, loja); }
   diaDados(cliente, loja, dia) { const r = this.sql.exec('SELECT dados FROM dias WHERE cliente = ? AND loja = ? AND dia = ?', cliente, loja, dia).toArray(); return r.length ? JSON.parse(r[0].dados) : {}; }
@@ -256,6 +259,17 @@ export class SalaoDB {
       // Apaga só os registros desta loja (marcações, rondas, envios, pendências e diário). Equipe, tarefas, prazos e PIN ficam.
       if (String(c.confirma || '').trim().toUpperCase() !== 'ZERAR') throw new Error('Escreva ZERAR para confirmar.');
       for (const t of ['dias', 'pendencias', 'diario']) this.sql.exec(`DELETE FROM ${t} WHERE cliente = ? AND loja = ?`, cliente, loja);
+      return json({ ok: true });
+    }
+    if (acao === 'dono-logo') {
+      // Logo da loja (imagem pequena, já reduzida no celular). Fica guardada à parte; não mexe nos registros.
+      const id = String(c.id || loja);
+      if (!this.lojas(cliente).some((l) => l.id === id)) throw new Error('Loja não encontrada.');
+      if (c.logo === null) { this.meta('logo:' + cliente + ':' + id, null); return json({ ok: true }); }
+      const logo = String(c.logo || '');
+      if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo)) throw new Error('Imagem inválida. Use PNG ou JPG.');
+      if (logo.length > 120000) throw new Error('Imagem grande demais. Tente outra menor.');
+      this.meta('logo:' + cliente + ':' + id, logo);
       return json({ ok: true });
     }
     if (acao === 'dono-lojas') {
