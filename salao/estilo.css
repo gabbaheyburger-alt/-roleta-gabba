@@ -406,3 +406,10 @@ body:has(#vPainel.dash:not([hidden])) header nav a.on{background:#f4f4f8!importa
 #folha .tira i.ok{background:#22e58a}#folha .tira i.lo{background:#ffc53d}#folha .tira i.bad{background:#ff3b5c;color:#fff}#folha .tira i.nd{background:#1c2033;color:#9aa0b8}
 .dash .dtop{align-items:flex-start}.dash .dtop .vivo{margin-top:6px}
 .dash .pp .ppn span b{display:inline;font-size:13px}
+.pzbloco{background:#0a0c14;border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
+.pzbloco>small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 2px 8px}
+.pzbloco .rowp{background:var(--card)}
+.chips.dfds button.on{background:#f4f4f8;border-color:#f4f4f8;color:#05060c}
+/* botões claros do tema escuro: texto escuro para não sumir */
+.add button,.btn2,.hb,.days7 button.on,.pd .acts button,.pd .acts a{color:#05060c}
+.item.help.done .hb{color:#05060c}
