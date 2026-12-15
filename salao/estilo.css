@@ -436,3 +436,6 @@ header .marca{gap:4px}
 .dlg .row .pri.perigo{background:#ff3b5c;color:#fff;box-shadow:0 0 18px #ff3b5c55}
 .pzf{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:4px 0 8px}.pzf span{font-size:14px;color:var(--mut)}
 .dash .per.setor{margin-top:0}
+/* janelas altas: rolam por dentro e os botões Cancelar/Salvar ficam sempre visíveis embaixo */
+.dlg>div{max-height:calc(100dvh - 32px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.dlg .row{position:sticky;bottom:-22px;background:linear-gradient(transparent,#0e1019 14px);padding:18px 0 22px;margin-bottom:-22px;z-index:1}
