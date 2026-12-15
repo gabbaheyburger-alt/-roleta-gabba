@@ -419,3 +419,6 @@ header .marca small{font-size:9px;font-weight:600;letter-spacing:.1em;text-trans
 header .marca img{height:10px;width:auto;display:block}
 header .marca + nav{margin-left:12px}
 @media(max-width:560px){header .marca + nav{margin-left:0}}
+header .marca small{font-size:7.5px;letter-spacing:.14em;opacity:.85}
+header .marca img{height:14px}
+header .marca{gap:4px}
