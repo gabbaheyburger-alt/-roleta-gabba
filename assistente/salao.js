@@ -236,7 +236,8 @@ export class SalaoDB {
     }
     if (acao === 'dono') {
       const hoje = diaDo(agora), dias = {};
-      for (let k = 0; k < 15; k++) { const d = somarDias(hoje, -k); dias[d] = this.diaDados(cliente, loja, d); }
+      const nDias = Math.min(62, Math.max(15, parseInt(c.dias, 10) || 15)); // o Painel pede até 62 dias para o filtro de mês
+      for (let k = 0; k < nDias; k++) { const d = somarDias(hoje, -k); dias[d] = this.diaDados(cliente, loja, d); }
       return json({ loja: lojaInfo, lojas: this.lojas(cliente), demo: cliente === 'demo', dia: hoje, agora, config: this.config(cliente, loja), dias,
         pend: this.pendencias(cliente, loja), diario: this.diario(cliente, loja, somarDias(hoje, -60)) });
     }
