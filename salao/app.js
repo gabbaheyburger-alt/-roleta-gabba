@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214h'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214i'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -172,7 +172,7 @@ function list() {
   $('#seg').innerHTML = TURNOS.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
   const hl = helps(cur, tab), all = items(cur, tab), tot = all.length + hl.length;
   const k = all.filter((i) => s.done[i.id] || s.miss[i.id]).length + hl.filter((x) => (AJ()[x.id] || {}).por === cur).length, pc = tot ? Math.round(k / tot * 100) : 100;
-  let sub; const pz = prazoDo(C, DIA, tab);
+  let sub; const pz = prazoDo(C, DIA, tab, r);
   if (pz) {
     const m = minPrazo(pz) - minutosNoDia(Date.now(), DIA);
     sub = s.sent ? `Enviado às ${s.sent}` : m >= 0 ? `Prazo ${pz} · faltam ${m > 59 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'}` : `<span class="late">Prazo ${pz} passou há ${-m > 59 ? Math.floor(-m / 60) + 'h' + String(-m % 60).padStart(2, '0') : -m + ' min'}</span>`;
@@ -243,6 +243,7 @@ document.addEventListener('click', async (e) => {
   else if (b.id === 'conf') { if (acao({ tipo: 'enviar', pessoa: cur, turno: tab })) { close(); list(); scrollTo({ top: 0, behavior: 'smooth' }); } }
   else if (Dd.k !== undefined) pinIn(Dd.k);
   else if (Dd.per) { per = Dd.per; try { sessionStorage.setItem('salao-periodo', per); } catch (er) { /* ok */ } if (D && diasDoPeriodo(D.dia).some((d) => !(d in D.dias))) { b.classList.add('carrega'); await entrarDono(true); } painel(); }
+  else if (Dd.setor !== undefined) { setorSel = Dd.setor; try { sessionStorage.setItem('salao-setor', setorSel); } catch (er) { /* ok */ } painel(); }
   else if (Dd.xs) fecharFolha();
   else if (Dd.x) folha(Dd.x);
   else if (Dd.go) location.hash = Dd.go;
@@ -411,13 +412,13 @@ function statusTurno(P, t, hoje, ehHoje, prazo, rot) {
 }
 const agoraMin = () => minutosNoDia(Date.now(), DIA); // minutos do dia de trabalho (madrugada passa de 24h)
 function apareceu(P) { return !!P && (['abertura', 'turno', 'fechamento'].some((x) => P[x] && (P[x].sent || Object.keys(P[x].done || {}).length)) || (P.rondas || []).length > 0); }
-function metaRondas(Cd, f, dia) { const F = (Cd.funcoes || []).find((x) => x.n === f); const min = F && F.ronda && F.ronda.min; if (!min) return null; const ini = minPrazo(prazoDo(Cd, dia, 'abertura') || '17:00'), fim = minPrazo(prazoDo(Cd, dia, 'fechamento') || '23:00'); return Math.max(1, Math.floor((fim - ini) / min)); }
+function metaRondas(Cd, f, dia) { const F = (Cd.funcoes || []).find((x) => x.n === f); const min = F && F.ronda && F.ronda.min; if (!min) return null; const ini = minPrazo(prazoDo(Cd, dia, 'abertura', f) || '17:00'), fim = minPrazo(prazoDo(Cd, dia, 'fechamento', f) || '23:00'); return Math.max(1, Math.floor((fim - ini) / min)); }
 function hojeProgresso(Cd, Sh, n, hoje) {
   const f = funcaoDoDia(Cd, Sh, n); const P = (Sh.p || {})[n]; if (!f || !apareceu(P)) return null;
   const dow = diaSemana(hoje); let tot = 0, feitas = 0;
   ['abertura', 'turno', 'fechamento'].forEach((t) => {
     const s = (P || {})[t] || {};
-    if (t === 'fechamento' && !s.sent && agoraMin() < minPrazo(prazoDo(Cd, hoje, 'fechamento') || '23:00')) return; // fechamento só conta depois de enviado ou do prazo
+    if (t === 'fechamento' && !s.sent && agoraMin() < minPrazo(prazoDo(Cd, hoje, 'fechamento', f) || '23:00')) return; // fechamento só conta depois de enviado ou do prazo
     const l = tarefasDe(Cd, f, t, dow), hl = ajudasDe(Cd, f, t, dow);
     tot += l.length + hl.length; feitas += l.filter((x) => (s.done || {})[x.id]).length + hl.filter((x) => ((Sh.ajuda || {})[x.id] || {}).por === n).length;
   });
@@ -448,6 +449,7 @@ function diasDoPeriodo(hoje) {
   return { hoje: [hoje], ontem: [somarDias(hoje, -1)], '7d': faixaD(-6, 0), passada: faixaD(-13, -7), '14d': faixaD(-13, 0) }[per];
 }
 let EXPL = {};
+let setorSel = (() => { try { return sessionStorage.getItem('salao-setor') || ''; } catch (e) { return ''; } })();
 const corNota = (n) => (n == null ? '' : n >= 8 ? 'c-ok' : n >= 6 ? 'c-lo' : 'c-bad');
 const TNOME = { abertura: 'Abertura', fechamento: 'Fechamento' };
 function folha(chave) {
@@ -464,12 +466,22 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolh
 function painel() {
   const v = $('#vPainel'); v.classList.add('dash'); if (!D) { v.classList.remove('dash'); v.innerHTML = pinView('Painel do dono'); return; }
   const Cd = D.config, hoje = D.dia, diasP = diasDoPeriodo(hoje), temHoje = diasP.includes(hoje), umDia = diasP.length === 1;
-  const nomes = [...new Set([...Cd.pessoas.map((p) => p.n), ...diasP.flatMap((d) => Object.keys((D.dias[d] || {}).p || {}))])];
+  // setor (Salão, Cozinha…): filtro só aparece quando existe mais de um
+  const setores = [...new Set((Cd.funcoes || []).map((f) => setorDe(Cd, f.n)))];
+  if (!setores.includes(setorSel)) setorSel = '';
+  const noSetor = (n) => {
+    if (!setorSel) return true;
+    const fs = diasP.map((d) => funcaoDoDia(Cd, D.dias[d] || {}, n)).filter(Boolean), p = Cd.pessoas.find((x) => x.n === n);
+    if (p && p.f !== FOLG) fs.push(p.f);
+    return fs.some((f) => setorDe(Cd, f) === setorSel);
+  };
+  const nomes = [...new Set([...Cd.pessoas.map((p) => p.n), ...diasP.flatMap((d) => Object.keys((D.dias[d] || {}).p || {}))])].filter(noSetor);
+  const pessoasS = Cd.pessoas.filter((p) => noSetor(p.n));
   const pes = (n) => Cd.pessoas.find((p) => p.n === n) || { n, f: '(saiu)', c: '#888' };
   const fmt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const diaTxt = (d) => (d === hoje ? 'Hoje' : d === somarDias(hoje, -1) ? 'Ontem' : DNL[diaSemana(d)] + ' ' + fmt(d));
-  const prazoDe = (t, d = hoje) => prazoDo(Cd, d, t);
-  const passouPrazo = (d, t) => d !== hoje || agoraMin() >= minPrazo(prazoDe(t, d) || '23:59');
+  const prazoDe = (t, d = hoje, f) => prazoDo(Cd, d, t, f);
+  const passouPrazo = (d, t, f) => d !== hoje || agoraMin() >= minPrazo(prazoDe(t, d, f) || '23:59');
   const tabela = (cab, linhas) => `<table class="xt"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.join('') || `<tr><td colspan="${cab.length}" class="vz">Nada no período.</td></tr>`}</tbody></table>`;
   EXPL = {};
   // ---- contas do período ----
@@ -490,10 +502,10 @@ function painel() {
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo(sp.atraso ? 'lo' : 'ok', 'Enviado ' + s.sent)}</td></tr>`);
           lPont.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]} ${s.sent}</td><td>${sp.atraso ? selo('lo', sp.atraso + ' min atrasado') : selo('ok', 'No prazo ' + (sp.prazo || ''))}</td></tr>`);
           celulas.push(`${sp.feitas}/${sp.tot}`);
-        } else if (passouPrazo(x.d, t)) {
+        } else if (passouPrazo(x.d, t, f)) {
           esperados++; celulas.push('não enviou'); rNao.push({ d: x.d, n, t });
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('bad', 'Não enviado')}</td></tr>`);
-        } else { celulas.push('ainda no prazo'); lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('nd', 'No prazo até ' + prazoDe(t, x.d))}</td></tr>`); }
+        } else { celulas.push('ainda no prazo'); lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('nd', 'No prazo até ' + prazoDe(t, x.d, f))}</td></tr>`); }
       });
       if (x.r) lDias.push(`<tr><td>${diaTxt(x.d)}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td class="mono"><b class="c-${faixa(x.r.pc)}">${x.r.pc}%</b></td></tr>`);
       else lDias.push(`<tr><td>${diaTxt(x.d)}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td>—</td></tr>`);
@@ -516,7 +528,7 @@ function painel() {
   const todosPc = porPessoa.flatMap((x) => x.dd.filter((y) => y.r).map((y) => y.r.pc));
   const perPc = todosPc.length ? Math.round(todosPc.reduce((a, b) => a + b, 0) / todosPc.length) : null;
   const Sh = D.dias[hoje] || {};
-  const hp = Cd.pessoas.map((p) => ({ n: p.n, x: hojeProgresso(Cd, Sh, p.n, hoje) })).filter((y) => y.x);
+  const hp = pessoasS.map((p) => ({ n: p.n, x: hojeProgresso(Cd, Sh, p.n, hoje) })).filter((y) => y.x);
   const hojePc = hp.length ? Math.round(hp.reduce((a, y) => a + y.x.feitas, 0) / hp.reduce((a, y) => a + y.x.tot, 0) * 100) : null;
   const pont = snaps ? Math.round(noPrazo / snaps * 100) : null;
   const vazio = !porPessoa.length;
@@ -545,7 +557,7 @@ function painel() {
     const longo = x.dd.length > 14;
     const tira = umDia ? '' : `<div class="tira ${longo ? 'fina' : ''}" style="grid-template-columns:repeat(${x.dd.length},1fr)">${x.dd.map((y) => `<i class="${y.r ? faixa(y.r.pc) : y.ap ? 'bad' : 'nd'}" title="${DNL[diaSemana(y.d)]} ${fmt(y.d)}: ${y.r ? y.r.pc + '%' : y.ap ? 'sem envio' : 'sem registro'}">${longo ? '' : `<span>${DN[diaSemana(y.d)]}</span>`}</i>`).join('')}</div>`;
     const funcTxt = temHoje && fHoje ? fHoje : (x.dd.map((y) => funcaoDoDia(Cd, y.S, x.n)).filter(Boolean)[0] || x.p.f);
-    const selosHoje = temHoje ? `<div class="selos">${apareceu((Sh.p || {})[x.n]) ? statusTurno((Sh.p || {})[x.n], 'abertura', hoje, true, prazoDe('abertura'), 'Abertura') + statusTurno((Sh.p || {})[x.n], 'fechamento', hoje, true, prazoDe('fechamento'), 'Fechamento') : selo('nd', 'Sem registro hoje')}</div>` : '';
+    const selosHoje = temHoje ? `<div class="selos">${apareceu((Sh.p || {})[x.n]) ? statusTurno((Sh.p || {})[x.n], 'abertura', hoje, true, prazoDe('abertura', hoje, fHoje), 'Abertura') + statusTurno((Sh.p || {})[x.n], 'fechamento', hoje, true, prazoDe('fechamento', hoje, fHoje), 'Fechamento') : selo('nd', 'Sem registro hoje')}</div>` : '';
     const E = EXPL['p:' + x.n];
     E.h = `<div class="xdet">${barra(x.ab, 90, 'Abertura')}${barra(rondPc, x.rm ? 100 : null, `Rondas <small class="mono">${x.rd}${x.rm ? ' / ' + x.rm + ' estim.' : ''}</small>`)}${barra(x.fe, 90, 'Fechamento')}${tira}</div>` + E.h;
     const v2 = pcS == null ? 0 : pcS;
@@ -570,15 +582,15 @@ function painel() {
       <p class="xp mut">Os dois contam como “não feito” na nota.</p>` };
   });
   // ---- hoje, agora ----
-  const rows = Cd.pessoas.map((p) => {
+  const rows = pessoasS.map((p) => {
     const P0 = (Sh.p || {})[p.n], f = funcaoDoDia(Cd, Sh, p.n), m = metaRondas(Cd, f, hoje), k = ((P0 || {}).rondas || []);
     const nome = `<td><b>${esc(p.n)}</b><br><small>${esc(f || 'sem função hoje')}</small></td>`;
     if (!apareceu(P0)) return `<tr>${nome}<td colspan="3">${selo('nd', 'Sem registro hoje')}</td></tr>`;
-    return `<tr>${nome}<td>${statusTurno(P0, 'abertura', hoje, true, prazoDe('abertura'))}</td>
-    <td><span class="mono">${k.length}${m ? '/' + m : ''}</span>${k.length ? `<br><small>últ. ${esc(k[k.length - 1])}</small>` : ''}</td><td>${statusTurno(P0, 'fechamento', hoje, true, prazoDe('fechamento'))}</td></tr>`;
+    return `<tr>${nome}<td>${statusTurno(P0, 'abertura', hoje, true, prazoDe('abertura', hoje, f))}</td>
+    <td><span class="mono">${k.length}${m ? '/' + m : ''}</span>${k.length ? `<br><small>últ. ${esc(k[k.length - 1])}</small>` : ''}</td><td>${statusTurno(P0, 'fechamento', hoje, true, prazoDe('fechamento', hoje, f))}</td></tr>`;
   }).join('');
   // ---- blocos que já existiam (diário, pendências, ajudas) ----
-  const ajudas = diasP.slice().reverse().flatMap((d) => Object.entries((D.dias[d] || {}).ajuda || {}).map(([id, a]) => {
+  const ajudas = diasP.slice().reverse().flatMap((d) => Object.entries((D.dias[d] || {}).ajuda || {}).filter(([, a]) => nomes.includes(a.por)).map(([id, a]) => {
     const x = Cd.tarefas.find((t) => t.id === id); const dono = quemNaFuncao(Cd, D.dias[d] || {}, a.f || (x && x.f)).join(', ') || a.f || (x && x.f) || '';
     return `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(a.por)} ajudou ${esc(dono)}<small>${esc(x ? x.q : 'tarefa apagada')} · ${d === hoje ? 'hoje' : DNL[diaSemana(d)] + ' ' + fmt(d)} ${a.h}</small></div>${selo(a.conf === true ? 'ok' : a.conf === false ? 'lo' : 'nd', a.conf === true ? 'Confirmado' : a.conf === false ? 'Não confirmado' : 'Aguardando')}</div>`;
   })).join('');
@@ -603,6 +615,7 @@ function painel() {
   <button class="sair" id="sairGestao" aria-label="Sair da gestão" title="Sair da gestão"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div>
   ${dials}
   <div class="per" role="tablist" aria-label="Período">${PERIODOS.map(([k, l]) => `<button role="tab" data-per="${k}" class="${k === per ? 'on' : ''}" aria-selected="${k === per}">${l}</button>`).join('')}</div>
+  ${setores.length > 1 ? `<div class="per setor" role="tablist" aria-label="Setor">${['', ...setores].map((k) => `<button role="tab" data-setor="${esc(k)}" class="${k === setorSel ? 'on' : ''}">${k ? esc(k) : 'Todos os setores'}</button>`).join('')}</div>` : ''}
   ${DEMO ? '<p class="demo">Demonstração: dados fictícios, apagados todo dia.</p>' : ''}
   <div class="dc resumo flut" style="--i:3"><small>Resumo</small>${frases.slice(0, 4).map((f) => `<p>${f}</p>`).join('')}</div>
   <div class="g2 kpi">
@@ -686,7 +699,7 @@ function ajustes() {
  ${Cd.pessoas.map((p, i) => `<div class="rowp">${av(p)}<b>${esc(p.n)}</b><select data-pf="${i}" aria-label="Função de ${esc(p.n)}">${funOpts(p.f, 1)}</select><button class="x" data-pdel="${i}" aria-label="Remover">×</button></div>`).join('')}
  <div class="add"><input type="text" id="novoNome" placeholder="Nome de quem entrou" maxlength="30"><select id="novaF">${funOpts('', 1)}</select><button id="addP">Adicionar</button></div>
  <h2>Funções e rondas</h2><p class="hint">Cada função pode ter uma ronda com botão de horário, como banheiro e salão.</p>
- ${Cd.funcoes.map((f, i) => `<div class="fun"><div><b>${esc(f.n)}</b><small style="display:block;color:var(--mut);font-size:13px">${f.ronda && f.ronda.min ? esc(f.ronda.t) : 'Sem ronda'}</small></div><button class="btn2" data-fed="${i}">Editar</button><button class="x" data-fdel="${i}" aria-label="Remover função">×</button></div>`).join('')}
+ ${Cd.funcoes.map((f, i) => `<div class="fun"><div><b>${esc(f.n)}</b><small style="display:block;color:var(--mut);font-size:13px">${esc(f.s || 'Salão')} · ${f.ronda && f.ronda.min ? esc(f.ronda.t) : 'sem ronda'}${f.prazo && (f.prazo.abertura || f.prazo.fechamento) ? ' · prazo próprio' : ''}</small></div><button class="btn2" data-fed="${i}">Editar</button><button class="x" data-fdel="${i}" aria-label="Remover função">×</button></div>`).join('')}
  <div class="add"><input type="text" id="novaFun" placeholder="Nova função (ex.: Caixa)" maxlength="30"><button id="addF">Criar função</button></div>
  <h2>Tarefas</h2><p class="hint">Troque o dono no seletor. A tarefa vai para a função, e quem estiver nela no dia faz.</p>
  <div class="seg" style="margin-bottom:12px">${TURNOS.map(([k, l]) => `<button data-t="${k}" class="${k === ajT ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -725,6 +738,12 @@ function editFun(i) {
  <label>Nome da ronda</label><input type="text" id="ft" value="${esc(r.t)}" placeholder="Ex.: Vistoria do salão interno" maxlength="60">
  <label>O que conferir</label><input type="text" id="fd" value="${esc(r.d)}" placeholder="Ex.: chopeira, mesas e chão limpos" maxlength="160">
  <label>Texto do botão</label><input type="text" id="fb" value="${esc(r.b)}" placeholder="Ex.: Salão vistoriado agora" maxlength="40">
+ <label>Setor</label><input type="text" id="fs" list="setl" value="${esc(f.s || 'Salão')}" placeholder="Salão, Cozinha…" maxlength="20"><datalist id="setl">${[...new Set(['Salão', 'Cozinha', ...D.config.funcoes.map((x) => x.s).filter(Boolean)])].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+ <small class="hint" style="display:block;margin:2px 0 6px">O Painel filtra por setor.</small>
+ <label>Prazo próprio desta função <small>(vazio = usa o da loja: ${esc(D.config.prazo.abertura)} e ${esc(D.config.prazo.fechamento)})</small></label>
+ <div class="pzf"><span>Abertura até</span><input type="time" id="fpa" value="${esc((f.prazo || {}).abertura || '')}"><span>Fechamento até</span><input type="time" id="fpf" value="${esc((f.prazo || {}).fechamento || '')}"></div>
+ ${D.config.prazoFds ? `<label>Fim de semana <small>(${D.config.prazoFds.dias.map((d) => DNL[d]).join(', ')}; vazio = ${esc(D.config.prazoFds.abertura)} e ${esc(D.config.prazoFds.fechamento)})</small></label>
+ <div class="pzf"><span>Abertura até</span><input type="time" id="fpa2" value="${esc((f.prazoFds || {}).abertura || '')}"><span>Fechamento até</span><input type="time" id="fpf2" value="${esc((f.prazoFds || {}).fechamento || '')}"></div>` : ''}
  <div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri" id="fsave">Salvar</button></div>`);
   $('#dlgIn').dataset.fi = i;
 }
@@ -746,6 +765,9 @@ async function aj(b, Dd) {
     const i = +$('#dlgIn').dataset.fi, f = Cd.funcoes[i], old = f.n, nn = $('#fn').value.trim() || old;
     if (nn !== old && (Cd.funcoes.some((x) => x.n === nn) || nn === FOLG)) { toast('Já existe uma função com esse nome.', true); return; }
     f.n = nn; f.ronda = { t: $('#ft').value.trim() || 'Ronda', d: $('#fd').value.trim(), b: $('#fb').value.trim() || 'Conferido agora', min: +$('#fm').value };
+    f.s = $('#fs').value.trim() || 'Salão';
+    f.prazo = { abertura: $('#fpa').value, fechamento: $('#fpf').value };
+    if ($('#fpa2')) f.prazoFds = { abertura: $('#fpa2').value, fechamento: $('#fpf2').value };
     if (nn !== old) { Cd.tarefas.forEach((t) => { if (t.f === old) t.f = nn; if (t.ajuda === old) t.ajuda = nn; }); Cd.pessoas.forEach((p) => { if (p.f === old) p.f = nn; }); }
     close(); salvarC();
   }
