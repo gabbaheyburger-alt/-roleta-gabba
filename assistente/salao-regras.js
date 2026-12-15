@@ -25,6 +25,14 @@ export const somarDias = (dia, n) => { const t = new Date(dia + 'T12:00:00Z'); t
 // minutos desde o começo do dia lógico (01:30 da madrugada = 25:30 = 1530)
 export const minutosNoDia = (ts, dia) => Math.round((ts - Date.parse(dia + 'T00:00:00Z') - 3 * 3600e3) / 60e3);
 export const minutosDe = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; };
+// Prazo em minutos do dia de trabalho: antes das 05:00 conta como madrugada (depois da meia-noite).
+export const minPrazo = (hhmm) => { const m = minutosDe(hhmm); return m < 300 ? m + 1440 : m; };
+// Prazo do turno no dia: se o dia estiver marcado como fim de semana, vale o horário de fim de semana.
+export function prazoDo(C, dia, turno) {
+  const f = C.prazoFds;
+  if (f && Array.isArray(f.dias) && f.dias.includes(diaSemana(dia)) && f[turno]) return f[turno];
+  return (C.prazo || {})[turno] || '';
+}
 
 // ---------- Configuração inicial (o dono muda tudo em Ajustes) ----------
 let n = 0;
@@ -139,10 +147,10 @@ export function aplicar(C, S, op, dia, ts) {
       const faltas = lista.filter((x) => s.miss[x.id]).map((x) => ({ q: x.q, m: s.miss[x.id] }));
       const nao = [...lista.filter((x) => !s.done[x.id] && !s.miss[x.id]).map((x) => x.q), ...hl.filter((x) => ((S.ajuda || {})[x.id] || {}).por !== nome).map((x) => 'Ajudar: ' + x.q)];
       const tot = lista.length + hl.length;
-      const prazo = (C.prazo || {})[turno] || '';
+      const prazo = prazoDo(C, dia, turno);
       const minutos = minutosNoDia(ts, dia);
       s.sent = h;
-      s.snap = { f: funcao, tot, feitas, pc: tot ? Math.round(feitas / tot * 100) : 100, faltas, nao, prazo, atraso: prazo ? Math.max(0, minutos - minutosDe(prazo)) : 0 };
+      s.snap = { f: funcao, tot, feitas, pc: tot ? Math.round(feitas / tot * 100) : 100, faltas, nao, prazo, atraso: prazo ? Math.max(0, minutos - minPrazo(prazo)) : 0 };
       return '';
     }
     default: return 'Ação desconhecida.';
@@ -190,5 +198,7 @@ export function limparConfig(c) {
   const hora = (v, p) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : p);
   const prazo = { abertura: hora((c.prazo || {}).abertura, '17:00'), fechamento: hora((c.prazo || {}).fechamento, '23:00') };
   const validade = Math.min(60, Math.max(1, parseInt(c.validade, 10) || 7));
-  return { prazo, validade, funcoes, pessoas, tarefas };
+  const fz = c.prazoFds, fdsDias = fz && Array.isArray(fz.dias) ? [...new Set(fz.dias.map(Number).filter((d) => d >= 0 && d <= 6))] : [];
+  const prazoFds = fdsDias.length ? { dias: fdsDias, abertura: hora(fz.abertura, prazo.abertura), fechamento: hora(fz.fechamento, prazo.fechamento) } : undefined;
+  return { prazo, ...(prazoFds ? { prazoFds } : {}), validade, funcoes, pessoas, tarefas };
 }

@@ -106,6 +106,16 @@ await teste('zerar apaga registros e mantém equipe e PIN', async () => {
   verdade(Object.values(d.dias).every((S) => !S || !Object.keys(S.p || {}).length), 'sobrou registro');
   verdade(d.config.pessoas.length > 0, 'apagou a equipe');
 });
+await teste('prazo de fim de semana vale nos dias marcados e passa da meia-noite', async () => {
+  const { prazoDo, minPrazo, limparConfig } = await import('../salao-regras.js');
+  const d = await chamar('dono', { loja: 'gabba', pin: '4321' });
+  const cfg = limparConfig({ ...d.config, prazoFds: { dias: [5, 6, 0], abertura: '16:30', fechamento: '00:30' } });
+  igual(cfg.prazoFds.dias, [5, 6, 0]);
+  igual(prazoDo(cfg, '2026-12-12', 'fechamento'), '00:30'); // sábado
+  igual(prazoDo(cfg, '2026-12-14', 'fechamento'), cfg.prazo.fechamento); // segunda
+  igual(minPrazo('00:30'), 1470);
+  igual(limparConfig({ ...d.config, prazoFds: { dias: [] } }).prazoFds, undefined);
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
