@@ -268,7 +268,7 @@ export class SalaoDB {
       if (c.logo === null) { this.meta('logo:' + cliente + ':' + id, null); return json({ ok: true }); }
       const logo = String(c.logo || '');
       if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logo)) throw new Error('Imagem inválida. Use PNG ou JPG.');
-      if (logo.length > 120000) throw new Error('Imagem grande demais. Tente outra menor.');
+      if (logo.length > 200000) throw new Error('Imagem grande demais. Tente outra menor.');
       this.meta('logo:' + cliente + ':' + id, logo);
       return json({ ok: true });
     }
