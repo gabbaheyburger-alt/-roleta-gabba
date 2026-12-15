@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214f'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214g'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -622,6 +622,29 @@ function painel() {
   if (!relogioT) relogioT = setInterval(relogio, 1000);
 }
 
+// Recorta a logo: tira a margem da cor de fundo, deixa quadrada e, se for redonda, apaga os cantos (fundo transparente).
+function logoRecortada(img) {
+  const M = 512, k0 = Math.min(1, M / Math.max(img.width, img.height));
+  const w0 = Math.round(img.width * k0), h0 = Math.round(img.height * k0);
+  const c0 = document.createElement('canvas'); c0.width = w0; c0.height = h0; const g0 = c0.getContext('2d'); g0.drawImage(img, 0, 0, w0, h0);
+  const px = g0.getImageData(0, 0, w0, h0).data, at = (x, y) => (y * w0 + x) * 4;
+  const f = at(0, 0), fundo = [px[f], px[f + 1], px[f + 2], px[f + 3]];
+  const ehFundo = (i) => px[i + 3] < 25 || (fundo[3] > 200 && Math.abs(px[i] - fundo[0]) + Math.abs(px[i + 1] - fundo[1]) + Math.abs(px[i + 2] - fundo[2]) < 60);
+  let x0 = w0, y0 = h0, x1 = -1, y1 = -1;
+  for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (!ehFundo(at(x, y))) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = w0 - 1; y1 = h0 - 1; }
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, lado = Math.max(cw, ch);
+  // redonda? os 4 cantos do recorte são fundo, e o meio das bordas não é
+  const cantos = [at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)].every(ehFundo);
+  const meio = [at(x0 + (cw >> 1), y0), at(x0, y0 + (ch >> 1))].some((i) => !ehFundo(i));
+  const redonda = cantos && meio && Math.abs(cw - ch) < lado * 0.12;
+  const L = 192, cv = document.createElement('canvas'); cv.width = L; cv.height = L; const g = cv.getContext('2d');
+  const esc2 = L / lado; g.drawImage(c0, x0, y0, cw, ch, (L - cw * esc2) / 2, (L - ch * esc2) / 2, cw * esc2, ch * esc2);
+  if (redonda) { g.globalCompositeOperation = 'destination-in'; g.beginPath(); g.arc(L / 2, L / 2, L / 2 - 0.5, 0, Math.PI * 2); g.fill(); }
+  let dado = cv.toDataURL('image/webp', 0.92); if (!dado.startsWith('data:image/webp')) dado = cv.toDataURL('image/png');
+  return dado;
+}
+
 // Logo da loja: reduz no celular para 192 px antes de enviar (fica leve para a equipe baixar).
 document.addEventListener('change', async (e) => {
   if (e.target.id !== 'logoArq' || !e.target.files[0]) return;
@@ -629,11 +652,7 @@ document.addEventListener('change', async (e) => {
   try {
     const url = URL.createObjectURL(arq), img = new Image();
     await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = url; });
-    const L = 192, k = Math.min(1, L / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
-    const cv = document.createElement('canvas'); cv.width = L; cv.height = L; const g = cv.getContext('2d');
-    g.drawImage(img, (L - w) / 2, (L - h) / 2, w, h); URL.revokeObjectURL(url);
-    let dado = cv.toDataURL('image/webp', 0.9); if (!dado.startsWith('data:image/webp')) dado = cv.toDataURL('image/png');
-    if (dado.length > 120000) dado = cv.toDataURL('image/jpeg', 0.85);
+    const dado = logoRecortada(img); URL.revokeObjectURL(url);
     close(); await donoAcao('dono-logo', { id, logo: dado }, 'Logo salva'); location.reload();
   } catch (er) { toast('Não consegui ler essa imagem. Tente outra.', true); }
 });
@@ -753,7 +772,7 @@ async function aj(b, Dd) {
   else if (b.id === 'addL') { const nm = $('#novaLoja').value.trim(); if (!nm) return; await donoAcao('dono-lojas', { op: 'nova', nome: nm }, 'Loja criada'); }
   else if (Dd.llogo) {
     const l = D.lojas.find((x) => x.id === Dd.llogo);
-    dlg(`<h3>Logo · ${esc(l.nome)}</h3><p>Aparece no lugar da letra, no topo do app desta loja. Use uma imagem quadrada (PNG ou JPG).</p>
+    dlg(`<h3>Logo · ${esc(l.nome)}</h3><p>Aparece no lugar da letra, no topo do app desta loja. O app tira a margem e o fundo dos cantos sozinho. PNG ou JPG.</p>
     <div class="logoprev">${l.logo ? `<img src="${l.logo}" alt="">` : `<span>${esc(l.nome[0])}</span>`}</div>
     <input type="file" id="logoArq" accept="image/png,image/jpeg,image/webp" hidden data-loja-id="${l.id}">
     <div class="row" style="margin-top:14px">${l.logo ? `<button data-logodel="${l.id}">Tirar logo</button>` : '<button id="cn">Cancelar</button>'}<button class="pri" id="logoEsc">Escolher imagem</button></div>`);
