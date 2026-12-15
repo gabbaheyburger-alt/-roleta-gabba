@@ -549,6 +549,8 @@ function ajustes() {
  <h2>Prazos</h2><div class="rowp"><b>Abertura até</b><input type="time" data-pz="abertura" value="${Cd.prazo.abertura}" style="width:120px"></div><div class="rowp"><b>Fechamento até</b><input type="time" data-pz="fechamento" value="${Cd.prazo.fechamento}" style="width:120px"></div>
  <div class="rowp"><b>Pendência sai da tela da equipe após</b><input type="text" inputmode="numeric" data-val="1" value="${Cd.validade || 7}" style="width:60px"> dias</div>
  ${DEMO ? '' : '<h2>PIN</h2><p class="hint">O mesmo PIN vale para as lojas do Grupo Gabba.</p><button class="btn2" id="trocaPin">Trocar o PIN</button>'}
+ <h2>Zerar registros</h2><p class="hint">Apaga tudo o que a equipe marcou nesta loja: checklists, rondas, envios, pendências e diário. Equipe, tarefas, prazos e PIN continuam. Bom para começar do zero depois dos testes.</p>
+ <button class="zerar" id="zerar">Zerar todos os registros</button>
  <br><button class="reset" id="reset">Voltar para a configuração inicial</button></div>`;
 }
 function editTask(id) {
@@ -607,6 +609,11 @@ async function aj(b, Dd) {
   }
   else if (Dd.tdel) { const x = Cd.tarefas.find((t) => t.id === Dd.tdel); dlg(`<h3>Apagar tarefa?</h3><p>${esc(x.q)}</p><div class="row"><button id="cn">Cancelar</button><button class="pri" data-tdok="${x.id}">Apagar</button></div>`); }
   else if (Dd.tdok) { D.config.tarefas = Cd.tarefas.filter((t) => t.id !== Dd.tdok); close(); salvarC(); }
+  else if (b.id === 'zerar') dlg(`<h3>Zerar todos os registros?</h3><p>Apaga checklists, rondas, envios, pendências e diário de <b>${esc(D.loja ? D.loja.nome : 'esta loja')}</b>. <b>Não dá para desfazer.</b> Equipe, tarefas, prazos e PIN continuam.</p><label>Para confirmar, escreva ZERAR</label><input type="text" id="zerarTxt" autocomplete="off" autocapitalize="characters" maxlength="10"><div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri perigo" id="zerarOk">Zerar</button></div>`);
+  else if (b.id === 'zerarOk') {
+    const t = $('#zerarTxt').value.trim().toUpperCase(); if (t !== 'ZERAR') { toast('Escreva ZERAR para confirmar.', true); $('#zerarTxt').focus(); return; }
+    close(); await donoAcao('dono-zerar', { confirma: t }, 'Registros zerados');
+  }
   else if (b.id === 'reset') dlg(`<h3>Voltar ao início?</h3><p>Funções, rondas, tarefas e prazos desta loja voltam para a configuração original. As pessoas cadastradas continuam.</p><div class="row"><button id="cn">Cancelar</button><button class="pri" id="resok">Voltar</button></div>`);
   else if (b.id === 'resok') { close(); await donoAcao('dono-reset', {}, 'Configuração inicial de volta'); }
   else if (b.id === 'addL') { const nm = $('#novaLoja').value.trim(); if (!nm) return; await donoAcao('dono-lojas', { op: 'nova', nome: nm }, 'Loja criada'); }
