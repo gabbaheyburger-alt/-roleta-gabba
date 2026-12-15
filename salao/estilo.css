@@ -268,3 +268,61 @@ body:has(#vPainel.dash:not([hidden])) header nav a.on{background:linear-gradient
 .zerar{width:100%;min-height:48px;border-radius:12px;border:1.5px solid #c8102e;background:transparent;color:#c8102e;font-weight:700;font-size:15px;margin-top:4px}
 .zerar:active{background:#c8102e;color:#fff}
 .dlg .pri.perigo{background:#c8102e;border-color:#c8102e;color:#fff}
+
+/* ===== Painel v3: período, cartões que flutuam e explicam, folha de cálculo ===== */
+.dash .per{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -2px 4px;padding:2px}
+.dash .per::-webkit-scrollbar{display:none}
+.dash .per button{flex:none;padding:9px 15px;border-radius:999px;font-size:14px;font-weight:600;color:var(--d-mut);background:#0f1533;border:1px solid var(--d-line);min-height:40px;transition:all .2s}
+.dash .per button.on{background:linear-gradient(135deg,#ff2d55,#c8102e);color:#fff;border-color:transparent;box-shadow:0 4px 16px #c8102e80}
+.dash .sec small{display:block;text-transform:none;letter-spacing:0;font-weight:500;color:var(--d-mut);font-size:12px;margin-top:2px}
+.dash button.dc{display:block;width:100%;text-align:left;font:inherit;color:inherit;position:relative;transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+.dash .g2>button.dc{display:flex;justify-content:center}
+.dash .kpi button.dc{display:flex}
+.dash button.dc:active{transform:scale(.97)}
+.dash button.dc:hover{border-color:#4a5bb0}
+.dash .tq{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:var(--d-mut);background:#ffffff10;border:1px solid var(--d-line)}
+.dash .pp .ver{display:block;margin-top:12px;font-size:13px;font-weight:600;color:#8fa2ff}
+.dash .rk2{width:100%;text-align:left;font:inherit;color:inherit;border-radius:12px;padding:6px 4px;transition:background .15s}
+.dash .rk2:active{background:#ffffff0d}
+.dash .trilho.dupla{display:flex}.dash .trilho.dupla i{position:static;border-radius:0}.dash .trilho.dupla i:first-child{border-radius:99px 0 0 99px}.dash .trilho.dupla i:last-child{border-radius:0 99px 99px 0}
+.dash .c-ok{color:var(--d-ok)}.dash .c-lo{color:var(--d-lo)}.dash .c-bad{color:var(--d-bad)}
+/* entrada deslizando + flutuação suave */
+@media (prefers-reduced-motion:no-preference){
+ .dash .flut{animation:sobe .55s cubic-bezier(.2,.8,.2,1) both,flutua 6s ease-in-out infinite;animation-delay:calc(var(--i,0)*70ms),calc(.6s + var(--i,0)*.45s)}
+ .dash .flut:active{animation-play-state:paused}
+ @keyframes sobe{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+ @keyframes flutua{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+ .dash .flut::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#ffffff14 50%,transparent 70%);background-size:250% 100%;animation:brilho 7s ease-in-out infinite;animation-delay:calc(var(--i,0)*.8s)}
+ @keyframes brilho{0%,70%{background-position:130% 0}100%{background-position:-30% 0}}
+}
+/* folha que sobe com o cálculo */
+#folha{position:fixed;inset:0;z-index:60}
+#folha[hidden]{display:none}
+#folha .fbk{position:absolute;inset:0;width:100%;background:#03061acc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .25s}
+#folha .fsh{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;max-height:86vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#1a2350,#0f1533);color:#fbf7e6;border:1px solid #2a3570;border-bottom:0;border-radius:24px 24px 0 0;box-shadow:0 -20px 60px #000a;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}
+#folha.on .fbk{opacity:1}#folha.on .fsh{transform:none}
+@media (prefers-reduced-motion:reduce){#folha .fbk,#folha .fsh{transition:none}}
+#folha .fpega{display:block;width:44px;height:5px;border-radius:9px;background:#ffffff30;margin:10px auto 0}
+#folha .fx{position:absolute;top:10px;right:12px;width:40px;height:40px;border-radius:50%;font-size:24px;color:#a9b0d6;background:#ffffff0d}
+#folha .fin{overflow-y:auto;padding:8px 18px 24px;-webkit-overflow-scrolling:touch}
+#folha h3{font-size:21px;margin:8px 44px 10px 0;line-height:1.25}
+#folha .xp{font-size:14px;line-height:1.5;color:#dfe3ff;margin:10px 0}
+#folha .mut{color:#a9b0d6;font-size:13px}
+#folha .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+#folha .c-ok{color:#22e58a}#folha .c-lo{color:#ffc53d}#folha .c-bad{color:#ff3b5c}
+#folha .xc{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+#folha .xc>div{background:#0b1026;border:1px solid #2a3570;border-radius:14px;padding:10px 12px}
+#folha .xc span{display:block;font-size:12px;color:#a9b0d6}
+#folha .xc b{font-size:22px}
+#folha .xc .tot{background:linear-gradient(135deg,#232f6b,#141b3a);border-color:#4a5bb0}
+#folha .xt{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+#folha .xt th{text-align:left;color:#a9b0d6;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:6px 4px;border-bottom:1px solid #2a3570}
+#folha .xt td{padding:8px 4px;border-bottom:1px solid #1f2858;vertical-align:top}
+#folha .xrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px 4px;border-bottom:1px solid #1f2858;font:inherit;color:inherit;text-align:left}
+#folha .xrow>span:first-child{display:flex;align-items:center;gap:10px}
+#folha .xrow .av{width:32px;height:32px;font-size:14px}
+#folha .xoc{border-left:3px solid #ff3b5c;background:#0b1026;border-radius:0 12px 12px 0;padding:8px 12px;margin:8px 0;font-size:14px}
+#folha .xoc.falta{border-color:#ffc53d}
+#folha .xoc small{display:block;color:#a9b0d6;margin-top:2px}
+#folha .selo{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
+#folha .selo.ok{background:#22e58a22;color:#22e58a}#folha .selo.lo{background:#ffc53d22;color:#ffc53d}#folha .selo.bad{background:#ff3b5c22;color:#ff3b5c}#folha .selo.nd{background:#ffffff12;color:#a9b0d6}
