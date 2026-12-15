@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214g'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214h'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -692,6 +692,7 @@ function ajustes() {
  <div class="seg" style="margin-bottom:12px">${TURNOS.map(([k, l]) => `<button data-t="${k}" class="${k === ajT ? 'on' : ''}">${l}</button>`).join('')}</div>
  ${tk.map((x) => `<div class="task"><button class="q" data-ted="${x.id}">${esc(x.q)}<small>${esc(x.g)}${x.dias.length ? ' · só ' + x.dias.map((d) => DNL[d]).join(', ') : ''}${x.ajuda ? ' · com ajuda: ' + esc(x.ajuda) : ''} · toque para editar</small></button><button class="x" data-tdel="${x.id}" aria-label="Apagar tarefa">×</button><select data-tf="${x.id}" aria-label="Dono da tarefa">${Cd.funcoes.map((f) => `<option value="${esc(f.n)}" ${f.n === x.f ? 'selected' : ''}>${esc(donoLabel(f.n))}</option>`).join('')}</select></div>`).join('') || '<p class="hint">Nenhuma tarefa neste turno.</p>'}
  <button class="btn2" id="addT" style="width:100%;margin-top:4px">+ Nova tarefa</button>
+ ${Cd.tarefas.length ? `<button class="lnk" id="esvaziar" style="display:block;margin:12px auto 0">Começar com a lista vazia (apaga as ${Cd.tarefas.length} tarefas desta loja)</button>` : ''}
  <h2>Prazos</h2><p class="hint">Fechamento depois da meia-noite (ex.: 00:30) conta como madrugada do mesmo dia de trabalho.</p>
  <div class="pzbloco"><small>Dias de semana</small><div class="rowp"><b>Abertura até</b><input type="time" data-pz="abertura" value="${Cd.prazo.abertura}" style="width:120px"></div><div class="rowp"><b>Fechamento até</b><input type="time" data-pz="fechamento" value="${Cd.prazo.fechamento}" style="width:120px"></div></div>
  <div class="pzbloco"><small>Fim de semana</small>${Cd.prazoFds ? `<p class="hint" style="margin:4px 0 8px">Toque nos dias que usam este horário:</p><div class="chips dfds">${[5, 6, 0, 1, 2, 3, 4].map((d) => `<button data-fdsd="${d}" class="${Cd.prazoFds.dias.includes(d) ? 'on' : ''}">${DNL[d]}</button>`).join('')}</div>
@@ -762,6 +763,8 @@ async function aj(b, Dd) {
   else if (b.id === 'fdsOn') { D.config.prazoFds = { dias: [5, 6, 0], abertura: D.config.prazo.abertura, fechamento: D.config.prazo.fechamento }; salvarC(); }
   else if (b.id === 'fdsOff') { delete D.config.prazoFds; salvarC(); }
   else if (Dd.fdsd !== undefined) { const f = D.config.prazoFds, d = +Dd.fdsd; if (!f) return; f.dias = f.dias.includes(d) ? f.dias.filter((x) => x !== d) : [...f.dias, d]; if (!f.dias.length) delete D.config.prazoFds; salvarC(); }
+  else if (b.id === 'esvaziar') dlg(`<h3>Apagar todas as tarefas?</h3><p>Apaga as <b>${D.config.tarefas.length} tarefas</b> de abertura, durante e fechamento de <b>${esc(LOJAINFO.nome)}</b>, para você criar as desta loja do zero. As outras lojas não mudam. Pessoas, funções, rondas e prazos continuam.</p><div class="row"><button id="cn">Cancelar</button><button class="pri perigo" id="esvaziarOk">Apagar tarefas</button></div>`);
+  else if (b.id === 'esvaziarOk') { D.config.tarefas = []; close(); salvarC(); }
   else if (b.id === 'zerar') dlg(`<h3>Zerar todos os registros?</h3><p>Apaga checklists, rondas, envios, pendências e diário de <b>${esc(D.loja ? D.loja.nome : 'esta loja')}</b>. <b>Não dá para desfazer.</b> Equipe, tarefas, prazos e PIN continuam.</p><label>Para confirmar, escreva ZERAR</label><input type="text" id="zerarTxt" autocomplete="off" autocapitalize="characters" maxlength="10"><div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri perigo" id="zerarOk">Zerar</button></div>`);
   else if (b.id === 'zerarOk') {
     const t = $('#zerarTxt').value.trim().toUpperCase(); if (t !== 'ZERAR') { toast('Escreva ZERAR para confirmar.', true); $('#zerarTxt').focus(); return; }

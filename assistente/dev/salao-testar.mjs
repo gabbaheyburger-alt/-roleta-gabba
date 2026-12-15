@@ -124,6 +124,13 @@ await teste('logo da loja: salva, aparece para a equipe e pode ser tirada', asyn
   await chamar('dono-logo', { loja: 'gabba', pin: '4321', id: 'gabba', logo: null });
   igual((await chamar('estado', { loja: 'gabba' })).loja.logo, undefined);
 });
+await teste('lista vazia: apaga tarefas só da loja aberta', async () => {
+  await chamar('dono-lojas', { loja: 'gabba', pin: '4321', op: 'nova', nome: 'Uau Teste' });
+  const d = await chamar('dono', { loja: 'uauteste', pin: '4321' });
+  await chamar('dono-config', { loja: 'uauteste', pin: '4321', config: { ...d.config, tarefas: [] } });
+  igual((await chamar('estado', { loja: 'uauteste' })).config.tarefas.length, 0);
+  verdade((await chamar('estado', { loja: 'gabba' })).config.tarefas.length > 0, 'apagou do Gabba');
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
