@@ -101,6 +101,7 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     <div style="display:flex;flex-direction:column;gap:16px">
       <nav class="abas" role="tablist" aria-label="Partes da bio">
         <button type="button" data-aba="hoje" aria-selected="true">Hoje</button>
+        <button type="button" data-aba="promo" aria-selected="false">Promoção</button>
         <button type="button" data-aba="horarios" aria-selected="false">Horários</button>
         <button type="button" data-aba="cardapio" aria-selected="false">Cardápio</button>
         <button type="button" data-aba="pratos" aria-selected="false">Destaques</button>
@@ -190,6 +191,22 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
         <p class="note" style="margin-top:8px">Bolinhas (destaques fixos, ficam sempre). Para o que é do dia, use o <b>Pra Hoje</b> lá em cima, não uma bolinha nova. Cada bolinha tem seus stories. Escolha um prato para usar o nome, a descrição e o preço do cardápio.</p>
         <div id="grupos" style="display:flex;flex-direction:column;gap:14px;margin-top:12px"></div>
         <button class="add" type="button" id="grupo-add" style="margin-top:12px;width:100%">+ Nova bolinha</button>
+      </div>
+
+      <div data-painel="promo" hidden>
+        <section class="card">
+          <h2>🔥 Promoção</h2>
+          <p class="note">Quadro vermelho na bio, logo abaixo dos stories, com vídeo ou foto, preço "de/por" e botão que abre o WhatsApp. Some sozinho no fim do prazo.</p>
+          <label class="switch"><span>Mostrar a promoção</span><input type="checkbox" id="pr-ativo"></label>
+          <div><small class="note">Vídeo ou foto</small><div id="pr-midia" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div></div>
+          <label>Título <input type="text" id="pr-tit" maxlength="50" placeholder="Ex.: Chope Turatti"></label>
+          <label>Preço normal (riscado, opcional) <input type="text" id="pr-de" inputmode="decimal" maxlength="12" placeholder="Ex.: 9,90"></label>
+          <label>Preço da promoção <input type="text" id="pr-por" inputmode="decimal" maxlength="12" placeholder="Ex.: 5,99"></label>
+          <label>Texto curto (opcional) <input type="text" id="pr-txt" maxlength="120" placeholder="Ex.: Neste fim de semana, gelado no capricho."></label>
+          <label>Texto do botão <input type="text" id="pr-btxt" maxlength="30" placeholder="Quero essa"></label>
+          <div style="display:flex;gap:10px"><label style="flex:1">Vale até o dia <input type="date" id="pr-dia"></label><label style="width:110px">Hora <input type="time" id="pr-hora"></label></div>
+          <button class="mini" type="button" id="pr-domingo">⏱ Vale até este domingo</button>
+        </section>
       </div>
 
       <div data-painel="novidade" hidden>
@@ -335,8 +352,8 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
   // ---------- Vídeos enviados pelo celular (só para os stories) ----------
   const MAX_SEG = 20, MAX_MB = 30;
   function videosEnviados() { return (C.videos || []).map(v => [v.arq, v.nome]); }
-  let alvoVideo = null;
-  function enviaVideo(story) { alvoVideo = story; const inp = $('arquivo-video'); inp.value = ''; inp.click(); }
+  let alvoVideo = null, redesenhaVideo = null;
+  function enviaVideo(story, redesenha) { alvoVideo = story; redesenhaVideo = redesenha || null; const inp = $('arquivo-video'); inp.value = ''; inp.click(); }
   const lerUrl = f => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(f); });
   function infoVideo(file) {
     // duração e uma foto de espera tirada do próprio vídeo.
@@ -388,7 +405,7 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     if (!r.ok) throw new Error('HTTP ' + r.status);
   }
   $('arquivo-video').addEventListener('change', async () => {
-    const f = $('arquivo-video').files[0], st = alvoVideo; alvoVideo = null;
+    const f = $('arquivo-video').files[0], st = alvoVideo, redes = redesenhaVideo || desenhaStories; alvoVideo = null; redesenhaVideo = null;
     if (!f || !st) return;
     if (f.size > MAX_MB * 1048576) { msg($('msg'), 'Esse vídeo tem ' + Math.round(f.size / 1048576) + ' MB. O limite é ' + MAX_MB + ' MB: corte no app Fotos (Editar) ou me mande pelo Claude.', 'err'); return; }
     msg($('msg'), 'Conferindo o vídeo…');
@@ -404,8 +421,8 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
       if (info.poster) { await putArquivo('feijuca/' + base + '.jpg', info.poster.split(',')[1], 'Bio Feijuca: foto de espera do vídeo'); previas[base + '.jpg'] = info.poster; }
       const d = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
       C.videos = (C.videos || []).concat({ arq: base + '.' + ext, nome: 'enviado em ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + d.slice(11, 16) });
-      st.midia = base + '.' + ext; marca(); desenhaStories();
-      msg($('msg'), 'Vídeo enviado. Toque em Salvar para colocar no story.', 'ok');
+      st.midia = base + '.' + ext; marca(); redes();
+      msg($('msg'), 'Vídeo enviado. Toque em Salvar para colocar na bio.', 'ok');
     } catch (e) { msg($('msg'), 'Não consegui enviar o vídeo. Verifique a internet e tente de novo.', 'err'); }
     finally { $('salvar').disabled = false; }
   });
@@ -545,6 +562,7 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     desenhaAgora();
     desenhaNovidade();
     desenhaExtras();
+    desenhaPromo();
   }
   // ---------- Stories ----------
   const BOTOES = [['pedir', 'Pedir delivery'], ['whatsapp', 'Chamar no WhatsApp'], ['mapa', 'Como chegar'], ['cardapio', 'Ver cardápio'], ['', 'Sem botão']];
@@ -644,6 +662,28 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
   }
   $('rec-enc').addEventListener('change', e => { C.recursos.encomenda = e.target.checked; marca(); });
   $('rec-res').addEventListener('change', e => { C.recursos.reserva = e.target.checked; marca(); });
+  // ---------- Promoção ----------
+  function desenhaPromo() {
+    const P = C.promo = C.promo || { ativo: false };
+    $('pr-ativo').checked = !!P.ativo; $('pr-tit').value = P.titulo || ''; $('pr-de').value = P.de || ''; $('pr-por').value = P.por || '';
+    $('pr-txt').value = P.texto || ''; $('pr-btxt').value = P.botaoTexto || '';
+    $('pr-dia').value = (P.ate || '').slice(0, 10); $('pr-hora').value = (P.ate || '').slice(11, 16);
+    const box = $('pr-midia'); box.textContent = '';
+    const ehV = /\.(mp4|mov|m4v)$/i.test(P.midia || '');
+    if (ehV) box.append(el('img', { className: 'prev', src: fotoSrc(P.midia.replace(/\.(mp4|mov|m4v)$/i, '.jpg')), alt: '', style: 'width:72px;height:128px;object-fit:cover;border-radius:10px' }));
+    const fb = fotoBtn(P, 'midia', '🖼 Foto'); if (ehV) fb.textContent = '🖼 Trocar por foto'; box.append(fb);
+    const bv = el('button', { type: 'button', className: 'mini env-video', textContent: '📹 Enviar vídeo do celular' }); bv.addEventListener('click', () => enviaVideo(P, desenhaPromo)); box.append(bv);
+    if (P.midia) { const t = el('button', { type: 'button', className: 'mini apagar', textContent: 'Tirar mídia' }); t.addEventListener('click', () => { P.midia = ''; marca(); desenhaPromo(); }); box.append(t); }
+  }
+  [['pr-tit', 'titulo'], ['pr-de', 'de'], ['pr-por', 'por'], ['pr-txt', 'texto'], ['pr-btxt', 'botaoTexto']].forEach(([id, k]) => $(id).addEventListener('input', e => { C.promo[k] = e.target.value; marca(); }));
+  $('pr-ativo').addEventListener('change', e => { C.promo.ativo = e.target.checked; marca(); });
+  const prAte = () => { const d = $('pr-dia').value, h = $('pr-hora').value || '23:59'; C.promo.ate = d ? d + 'T' + h : ''; marca(); };
+  $('pr-dia').addEventListener('change', prAte); $('pr-hora').addEventListener('change', prAte);
+  $('pr-domingo').addEventListener('click', () => {
+    const h = new Date(Date.now() - 3 * 3600 * 1000), falta = (7 - h.getUTCDay()) % 7;
+    const d = new Date(h.getTime() + falta * 864e5).toISOString().slice(0, 10);
+    C.promo.ate = d + 'T23:59'; C.promo.ativo = true; marca(); desenhaPromo(); msg($('msg'), 'Promoção vale até domingo ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ', 23h59. Toque em Salvar.');
+  });
   function desenhaNovidade() {
     const N = C.novidade = C.novidade || { ativo: false };
     $('nv-ativo').checked = !!N.ativo; $('nv-tit').value = N.titulo || ''; $('nv-txt').value = N.texto || '';
@@ -728,6 +768,10 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     [].concat(((S.hoje || {}).itens || []), ...((S.grupos || []).map(g => g.itens || []))).forEach(st => { if (!st.midia && !erro) erro = 'Tem um story sem foto ou vídeo na aba Stories (quadro vazio). Escolha a mídia ou toque em Apagar nele.'; });
     (S.grupos || []).forEach(g => { g.nome = (g.nome || '').trim(); if (!g.nome && !erro) erro = 'Tem bolinha sem nome na aba Stories.'; });
     if (S.hoje && S.hoje.ativo && !(S.hoje.itens || []).length && !erro) erro = 'O story do dia está ligado mas não tem nenhum story.';
+    const PR = C.promo || {};
+    ['titulo', 'de', 'por', 'texto', 'botaoTexto'].forEach(k => { if (typeof PR[k] === 'string') PR[k] = PR[k].trim(); });
+    if (PR.ativo && !PR.titulo && !erro) erro = 'A Promoção está ligada mas está sem título.';
+    if (PR.ativo && !PR.por && !erro) erro = 'A Promoção está ligada mas está sem o preço da promoção.';
     const N = C.novidade || {};
     if (N.ativo && !(N.titulo || '').trim() && !erro) erro = 'A Novidade está ligada mas está sem título.';
     if (N.ativo && N.botao === 'link' && !/^https:\/\//.test(N.link || '') && !erro) erro = 'O link do botão da Novidade precisa começar com https://';

@@ -281,6 +281,25 @@ body.travado { overflow: hidden; }
 .novidade p { margin: 0; color: #d7dccf; font-size: .98rem; white-space: pre-line; }
 .novidade .nv-btn { display: flex; align-items: center; justify-content: center; margin-top: 6px; min-height: 48px; border-radius: 12px; background: var(--laranja); color: #10180f; text-decoration: none; font: 700 1rem var(--body); }
 
+/* ---------- Promoção ---------- */
+.promo { margin-top: 18px; border-radius: 20px; overflow: hidden; border: 2px solid #e8432f; background: linear-gradient(150deg, #3a1712, var(--surface) 70%); display: grid; grid-template-columns: 42% 1fr; box-shadow: 0 10px 30px rgba(232,67,47,.18); }
+.promo .pr-mid { position: relative; aspect-ratio: 9 / 16; background: #000; border: 0; padding: 0; cursor: zoom-in; }
+.promo .pr-mid video, .promo .pr-mid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.promo .pr-mid .pr-amp { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.55); color: #fff; font: 600 .7rem var(--label); padding: 3px 7px; border-radius: 999px; }
+.promo .pr-txt { padding: 14px 14px 14px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.promo .pr-tag { align-self: flex-start; background: #e8432f; color: #fff; font: 700 .72rem var(--label); letter-spacing: .14em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; animation: prPulsa 1.8s ease-in-out infinite; }
+@keyframes prPulsa { 50% { transform: scale(1.07); } }
+.promo b { font: 400 1.35rem/1.1 var(--display); }
+.promo .pr-de { color: var(--muted); font: 600 .95rem var(--label); }
+.promo .pr-de s { text-decoration-color: #e8432f; text-decoration-thickness: 2px; }
+.promo .pr-por { font: 800 2.3rem/1 var(--label); color: var(--laranja); letter-spacing: -.01em; }
+.promo .pr-por small { font-size: .5em; margin-right: 3px; vertical-align: .55em; }
+.promo p { margin: 0; color: #d7dccf; font-size: .92rem; white-space: pre-line; }
+.promo .pr-ate { color: #ffb4a8; font: 700 .8rem var(--label); letter-spacing: .04em; }
+.promo .pr-btn { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px 12px; min-height: 52px; border-radius: 12px; border: 0; background: #1fa855; color: #fff; font: 700 1.05rem var(--body); cursor: pointer; }
+.promo .pr-btn svg { width: 22px; height: 22px; }
+@media (prefers-reduced-motion: reduce) { .promo .pr-tag { animation: none; } }
+
 /* ---------- Para levar e fidelidade ---------- */
 .extra { margin-top: 14px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: linear-gradient(160deg, var(--surface-2), var(--surface)); display: grid; grid-template-columns: 1fr; }
 .extra .ex-img img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
@@ -324,6 +343,11 @@ body.travado { overflow: hidden; }
 
 <main class="col">
   <div class="stories" id="stories" aria-label="Stories da Feijuca" hidden></div>
+  <section class="promo" id="promo" hidden>
+    <button class="pr-mid" id="pr-mid" type="button" aria-label="Ampliar a promoção" data-ev="feijuca-promo-ampliar"></button>
+    <div class="pr-txt"><span class="pr-tag">🔥 Promoção</span><b id="pr-tit"></b><span class="pr-de" id="pr-de"></span><span class="pr-por" id="pr-por"></span><p id="pr-desc"></p><span class="pr-ate" id="pr-ate"></span></div>
+    <button class="pr-btn" id="pr-btn" type="button" data-ev="feijuca-promo-whatsapp"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg><span id="pr-btxt">Quero essa</span></button>
+  </section>
   <section class="novidade" id="novidade" hidden>
     <div class="nv-img" id="nv-img" hidden></div>
     <div class="nv-txt"><span class="nv-tag">Novidade</span><b id="nv-tit"></b><p id="nv-desc"></p><a class="nv-btn" id="nv-btn" data-ev="feijuca-novidade" href="#" hidden></a></div>
@@ -783,7 +807,7 @@ body.travado { overflow: hidden; }
     lista('lista-sobremesas', C.sobremesas, 'doce', 'sobremesas');
     horas(n);
     if (typeof comoEsta === 'function') { comoEsta(); garanta(); }
-    contagem(); novidade(); avaliar();
+    contagem(); novidade(); avaliar(); promo();
     if (typeof levar === 'function') { levar(); fidelidade(); }
   }
 
@@ -1086,8 +1110,46 @@ body.travado { overflow: hidden; }
     abreZap('Olá! Quero participar do *' + (F.nome || 'Cliente Premiado') + '* da Feijuca do Gabba 🍮\n\n*Nome:* ');
   });
 
+  // ---------- Promoção (aba Promoção do gestor) ----------
+  var PROMO_OK = false;
+  function promo() {
+    var P = C.promo || {}, sec = $('promo'), ok = !!(P.ativo && P.titulo && P.por);
+    if (ok && P.ate && agoraLocal() > P.ate) ok = false;
+    PROMO_OK = ok; sec.hidden = !ok;
+    var box = $('pr-mid');
+    if (!ok) { box.textContent = ''; return; }
+    $('pr-tit').textContent = P.titulo;
+    $('pr-de').innerHTML = ''; if (P.de) { var sx = document.createElement('s'); sx.textContent = precoTxt(P.de); $('pr-de').append('de ', sx, ' por'); } $('pr-de').hidden = !P.de;
+    var pp = String(P.por).replace(/^\s*R\$\s*/, ''); $('pr-por').innerHTML = '<small>R$</small>'; $('pr-por').append(pp);
+    $('pr-desc').textContent = P.texto || ''; $('pr-desc').hidden = !P.texto;
+    var at = ''; if (P.ate) { var d = new Date(P.ate.slice(0, 10) + 'T12:00:00Z'), k = Math.round((d - new Date(agora().data + 'T12:00:00Z')) / 864e5);
+      at = k <= 0 ? 'Só hoje!' : k === 1 ? 'Válida até amanhã' : k < 7 ? 'Válida até ' + NOMES_MIN[d.getUTCDay()] : 'Válida até ' + P.ate.slice(8, 10) + '/' + P.ate.slice(5, 7); }
+    $('pr-ate').textContent = at ? '⏰ ' + at : ''; $('pr-ate').hidden = !at;
+    $('pr-btxt').textContent = P.botaoTexto || 'Quero essa';
+    var m = P.midia || '', atual = box.getAttribute('data-m');
+    box.hidden = !m; sec.style.gridTemplateColumns = m ? '' : '1fr';
+    if (m && atual !== m) {
+      box.textContent = ''; box.setAttribute('data-m', m);
+      if (/\.(mp4|mov|m4v)$/i.test(m)) {
+        var v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'metadata';
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.poster = src(m.replace(/\.(mp4|mov|m4v)$/i, '.jpg')); v.src = src(m);
+        box.append(v); var t = v.play(); if (t && t.catch) t.catch(function () {});
+      } else { var im = document.createElement('img'); poeImg(im, m, 'md'); im.alt = P.titulo; box.append(im); }
+      var amp = document.createElement('span'); amp.className = 'pr-amp'; amp.textContent = '⤢ Ampliar'; box.append(amp);
+    }
+  }
+  $('pr-mid').addEventListener('click', function () {
+    var P = C.promo || {}, eh = /\.(mp4|mov|m4v)$/i.test(P.midia || '');
+    abreFoto({ nome: P.titulo, desc: P.texto, preco: P.por, foto: eh ? '' : P.midia }, eh ? P.midia : null);
+  });
+  $('pr-btn').addEventListener('click', function () {
+    var P = C.promo || {};
+    abreZap('Olá! Vi na bio a promoção *' + P.titulo + ' por ' + precoTxt(P.por) + '* da Feijuca do Gabba 🍺\nQuero aproveitar!');
+  });
+
   // alguns navegadores (como o do Instagram) só deixam o vídeo tocar depois que a pessoa toca ou rola a tela
   function destrava() {
+    var pv = document.querySelector('#pr-mid video'); if (pv && pv.paused && PROMO_OK && $('luz').hidden) { var tp = pv.play(); if (tp && tp.catch) tp.catch(function () {}); }
     var P = PAINEL_ST, v = P && P.els && P.els[P.atual];
     if (v && v.paused && document.getElementById('story').hidden) { var t = v.play(); if (t && t.catch) t.catch(function () {}); }
   }
