@@ -207,6 +207,13 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
           <div style="display:flex;gap:10px"><label style="flex:1">Vale até o dia <input type="date" id="pr-dia"></label><label style="width:110px">Hora <input type="time" id="pr-hora"></label></div>
           <button class="mini" type="button" id="pr-domingo">⏱ Vale até este domingo</button>
         </section>
+        <section class="card">
+          <h2>💬 Resposta da recepção</h2>
+          <p class="note">Mensagem pronta para quando o cliente chamar no WhatsApp pela promoção. Ela se monta sozinha com os dados acima; se quiser, edite o texto. Depois toque em <b>Copiar</b> e cole na resposta rápida do WhatsApp Business (Configurações → Ferramentas comerciais → Respostas rápidas), com o atalho <b id="pr-atalho">/promo</b>.</p>
+          <textarea id="pr-resp" rows="15" style="width:100%;font:inherit;font-size:.95rem;line-height:1.4;padding:12px;border-radius:12px;background:var(--surface,#10180f);color:inherit;border:1px solid rgba(247,240,226,.2)"></textarea>
+          <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="mini env-video" type="button" id="pr-copiar">📋 Copiar mensagem</button><button class="mini" type="button" id="pr-refaz">↺ Refazer automática</button></div>
+          <p class="note" id="pr-resp-nota"></p>
+        </section>
       </div>
 
       <div data-painel="novidade" hidden>
@@ -674,6 +681,7 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     const fb = fotoBtn(P, 'midia', '🖼 Foto'); if (ehV) fb.textContent = '🖼 Trocar por foto'; box.append(fb);
     const bv = el('button', { type: 'button', className: 'mini env-video', textContent: '📹 Enviar vídeo do celular' }); bv.addEventListener('click', () => enviaVideo(P, desenhaPromo)); box.append(bv);
     if (P.midia) { const t = el('button', { type: 'button', className: 'mini apagar', textContent: 'Tirar mídia' }); t.addEventListener('click', () => { P.midia = ''; marca(); desenhaPromo(); }); box.append(t); }
+    mostraResposta();
   }
   [['pr-tit', 'titulo'], ['pr-de', 'de'], ['pr-por', 'por'], ['pr-txt', 'texto'], ['pr-btxt', 'botaoTexto']].forEach(([id, k]) => $(id).addEventListener('input', e => { C.promo[k] = e.target.value; marca(); }));
   $('pr-ativo').addEventListener('change', e => { C.promo.ativo = e.target.checked; marca(); });
@@ -684,6 +692,58 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     const d = new Date(h.getTime() + falta * 864e5).toISOString().slice(0, 10);
     C.promo.ate = d + 'T23:59'; C.promo.ativo = true; marca(); desenhaPromo(); msg($('msg'), 'Promoção vale até domingo ' + d.slice(8, 10) + '/' + d.slice(5, 7) + ', 23h59. Toque em Salvar.');
   });
+  // mensagem da recepção montada com os dados da promoção
+  const ENDERECO = 'Av. João Lopes Meireles, 1792 – Paracuru';
+  function diasPromo(P) {
+    const H = C.horarios || {}, hoje = new Date(Date.now() - 3 * 3600 * 1000);
+    let fim = P.ate ? new Date(P.ate.slice(0, 10) + 'T12:00:00Z') : null;
+    const lista = []; let hr = null;
+    if (fim) { for (let k = 0; k < 8; k++) { const d = new Date(hoje.getTime() + k * 864e5); if (d.toISOString().slice(0, 10) > P.ate.slice(0, 10)) break; const h = H[d.getUTCDay()]; if (h) { lista.push(NOMES[d.getUTCDay()].toLowerCase()); hr = hr || h; } } }
+    if (!lista.length) { [5, 6, 0, 1, 2, 3, 4].forEach(d => { if (H[d]) { lista.push(NOMES[d].toLowerCase()); hr = hr || H[d]; } }); }
+    if (!lista.length) return '';
+    const hf = x => (+x.split(':')[0]) + 'h' + (x.split(':')[1] !== '00' ? x.split(':')[1] : '');
+    let dias = lista.length > 1 ? lista.slice(0, -1).join(', ') + ' e ' + lista[lista.length - 1] : lista[0];
+    if (lista.length === 3 && lista[0] === 'sexta' && lista[2] === 'domingo') dias = 'sexta a domingo';
+    return dias.charAt(0).toUpperCase() + dias.slice(1) + ', das ' + hf(hr[0]) + ' às ' + hf(hr[1]);
+  }
+  function quandoPromo(P) {
+    if (!P.ate) return '';
+    const hoje = new Date(Date.now() - 3 * 3600 * 1000), d = new Date(P.ate.slice(0, 10) + 'T12:00:00Z');
+    const k = Math.round((d - new Date(hoje.toISOString().slice(0, 10) + 'T12:00:00Z')) / 864e5);
+    if (k <= 0) return 'Só hoje';
+    if (k <= 2 && (d.getUTCDay() === 0 || d.getUTCDay() === 1)) return 'Só neste fim de semana';
+    if (k < 7) return 'Até ' + NOMES[d.getUTCDay()].toLowerCase();
+    return 'Até ' + P.ate.slice(8, 10) + '/' + P.ate.slice(5, 7);
+  }
+  function respostaAuto() {
+    const P = C.promo || {}, tit = (P.titulo || '').trim() || 'nossa promoção';
+    const rs = v => 'R$ ' + String(v || '').replace(/^\s*R\$\s*/, '').trim();
+    const preco = P.por ? (P.de ? 'de ~' + rs(P.de) + '~ por *' + rs(P.por) + '*' : 'por *' + rs(P.por) + '*') : '';
+    const linhas = ['Oi! 😄 Bem-vindo à Feijuca do Gabba!', '', '🔥 *' + tit + '* ' + preco + (P.texto ? '\n' + P.texto.trim() : '')];
+    const q = quandoPromo(P); if (q) linhas.push('⏰ ' + q + '.');
+    const fj = achaMenu('Feijoada para 2 pessoas');
+    if (!/feijoada/i.test(tit) && fj) linhas.push('', 'E pra acompanhar? Uma *Feijoada completa* (serve 2 pessoas, ' + rs(fj.preco).replace(/,00$/, '') + ') ou uns petiscos. 😋');
+    linhas.push('', '📍 ' + ENDERECO);
+    const d = diasPromo(P); if (d) linhas.push('🕚 ' + d);
+    linhas.push('', 'Quer que eu já separe uma mesa? É só me dizer *quantas pessoas* e *que horas* vocês chegam. 🪑');
+    return linhas.join('\n');
+  }
+  function atalhoPromo() { const w = ((C.promo || {}).titulo || 'promo').trim().split(/\s+/)[0].toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); return '/' + (w || 'promo'); }
+  function mostraResposta() {
+    const P = C.promo || {}, ta = $('pr-resp');
+    if (document.activeElement !== ta) ta.value = P.resposta || respostaAuto();
+    $('pr-atalho').textContent = atalhoPromo();
+    $('pr-resp-nota').textContent = P.resposta ? 'Texto editado por você. Ele não muda sozinho quando você altera a promoção (toque em Refazer automática para voltar).' : 'Texto automático: muda sozinho quando você altera a promoção.';
+  }
+  $('pr-resp').addEventListener('input', e => { C.promo.resposta = e.target.value; marca(); $('pr-resp-nota').textContent = 'Texto editado por você.'; });
+  $('pr-refaz').addEventListener('click', () => { C.promo.resposta = ''; marca(); $('pr-resp').value = respostaAuto(); mostraResposta(); });
+  $('pr-copiar').addEventListener('click', async () => {
+    const t = $('pr-resp').value;
+    try { await navigator.clipboard.writeText(t); } catch (e) { const ta = $('pr-resp'); ta.focus(); ta.select(); try { document.execCommand('copy'); } catch (e2) {} }
+    msg($('msg'), 'Mensagem copiada. Cole na resposta rápida ' + atalhoPromo() + ' do WhatsApp Business.', 'ok');
+  });
+  ['pr-tit', 'pr-de', 'pr-por', 'pr-txt'].forEach(id => $(id).addEventListener('input', mostraResposta));
+  ['pr-dia', 'pr-hora'].forEach(id => $(id).addEventListener('change', mostraResposta));
   function desenhaNovidade() {
     const N = C.novidade = C.novidade || { ativo: false };
     $('nv-ativo').checked = !!N.ativo; $('nv-tit').value = N.titulo || ''; $('nv-txt').value = N.texto || '';
