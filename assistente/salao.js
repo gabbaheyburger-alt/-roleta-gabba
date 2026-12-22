@@ -26,6 +26,9 @@ import { PADRAO, FOLG, CORES, TIPOS_P, COMO_BAIXA, TIPOS_D, novaConfig, aplicar,
 const LOJAS_GABBA = [['gabba', 'Gabba Hey Burger', 0], ['uau', 'Uau! Pastelaria', 1], ['feijuca', 'Feijuca do Gabba', 1]];
 const MAX_CORPO = 80000;
 const ERROS_PIN = 5, TRAVA_MS = 15 * 60e3;
+// Recuperação do PIN do dono: só o resumo (SHA-256) do código fica aqui; o código foi entregue ao dono em particular.
+// Cada código vale UMA vez. Para gerar outro, crie um código novo e acrescente o resumo dele nesta lista.
+const CODIGOS_RECUPERACAO = ['10acb41ee85365560879d4d34d876ca8e76437a50f82354ec8bcc494a58a4dbb'];
 const limpa = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 const texto = (s, n) => String(s == null ? '' : s).replace(/\r/g, '').trim().slice(0, n);
 const idLoja = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 20);
@@ -120,6 +123,25 @@ export class SalaoDB {
   }
 
   // ---------- PIN ----------
+  async recuperarPin(cliente, c) {
+    if (cliente === 'demo') throw new Error('Na demonstração o PIN é 1234.');
+    const ate = Number(this.meta('trava-recup:' + cliente) || 0);
+    if (ate > Date.now()) throw new Error('Muitas tentativas. Espere ' + Math.ceil((ate - Date.now()) / 60e3) + ' minutos.');
+    const cod = String(c.codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cod));
+    const h = [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (!CODIGOS_RECUPERACAO.includes(h) || this.meta('recup-usado:' + h)) {
+      const n = Number(this.meta('erros-recup:' + cliente) || 0) + 1;
+      if (n >= ERROS_PIN) { this.meta('trava-recup:' + cliente, Date.now() + TRAVA_MS); this.meta('erros-recup:' + cliente, 0); } else this.meta('erros-recup:' + cliente, n);
+      throw new Error(this.meta('recup-usado:' + h) ? 'Esse código já foi usado.' : 'Código de recuperação errado.');
+    }
+    if (!/^\d{4}$/.test(String(c.novo))) throw new Error('O PIN novo precisa ter 4 números.');
+    const s = crypto.randomUUID(); this.meta('sal:' + cliente, s); this.meta('pin:' + cliente, await hashPin(String(c.novo), s));
+    for (const l of this.lojas(cliente)) { this.meta('pin:' + cliente + ':' + l.id, null); this.meta('trava:' + cliente + ':' + l.id, null); }
+    this.meta('trava:' + cliente, null); this.meta('erros:' + cliente, 0); this.meta('erros-recup:' + cliente, 0);
+    this.meta('recup-usado:' + h, String(Date.now()));
+    return json({ ok: true });
+  }
   async conferirPin(cliente, loja, pin, criar) {
     if (cliente === 'demo') return pin === '1234' ? '' : 'PIN errado. Na demonstração o PIN é 1234.';
     const chave = this.meta('pin:' + cliente + ':' + loja) ? cliente + ':' + loja : cliente; // PIN da loja, se existir, vale mais que o do cliente
@@ -173,6 +195,7 @@ export class SalaoDB {
     if (!lojaInfo) return json({ erro: 'loja_inexistente' }, 404);
     const L = { cliente, loja, lojaInfo };
     try {
+      if (acao === 'pin-recupera') return await this.recuperarPin(cliente, c);
       if (acao.startsWith('dono')) return await this.dono(acao, c, L, agora);
       return this.equipe(acao, c, L, agora);
     } catch (e) {

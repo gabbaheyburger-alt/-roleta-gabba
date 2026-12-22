@@ -142,6 +142,11 @@ await teste('prazo próprio da função e setor', async () => {
   igual(prazoDo(cfg, '2026-12-14', 'abertura', 'Recepção'), cfg.prazo.abertura);
   igual(setorDe(cfg, 'Cozinha'), 'Cozinha'); igual(setorDe(cfg, 'Recepção'), 'Salão');
 });
+await teste('esqueci o PIN: código errado é recusado e o PIN continua', async () => {
+  const r = await chamar('pin-recupera', { loja: 'gabba', codigo: 'AAAA-BBBB-CCCC', novo: '9999' });
+  verdade(r.erro && /errado/.test(r.erro), 'aceitou código errado');
+  verdade(!(await chamar('dono', { loja: 'gabba', pin: '4321' })).erro, 'PIN antigo parou de funcionar');
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });

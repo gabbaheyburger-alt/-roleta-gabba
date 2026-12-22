@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261214j'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222a'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -375,7 +375,7 @@ async function pinIn(k) {
 const pinView = (t) => {
   const titulo = criandoPin ? (criandoPin.etapa === 1 ? 'Crie o PIN do dono' : 'Repita o PIN') : t;
   const txt = criandoPin ? 'Primeiro acesso: escolha 4 números. Só o dono e o gestor vão saber.' : DEMO ? 'Só para dono e gestor. Na demonstração o PIN é 1234.' : 'Só para dono e gestor.';
-  return `<div class="pin"><h2>${titulo}</h2><p>${txt}</p><div class="dots">${[0, 1, 2, 3].map((i) => `<i class="${i < pinDig.length ? 'f' : ''}"></i>`).join('')}</div><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map((k) => (k === '' ? '<span></span>' : `<button data-k="${k}">${k === 'x' ? '⌫' : k}</button>`)).join('')}</div><p class="erro">${esc(erroPin)}</p></div>`;
+  return `<div class="pin"><h2>${titulo}</h2><p>${txt}</p><div class="dots">${[0, 1, 2, 3].map((i) => `<i class="${i < pinDig.length ? 'f' : ''}"></i>`).join('')}</div><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map((k) => (k === '' ? '<span></span>' : `<button data-k="${k}">${k === 'x' ? '⌫' : k}</button>`)).join('')}</div><p class="erro">${esc(erroPin)}</p>${criandoPin || DEMO ? '' : '<button class="lnk" id="esqueciPin" style="margin-top:10px">Esqueci o PIN</button>'}</div>`;
 };
 async function donoAcao(acaoNome, corpo, ok) {
   try { await api(acaoNome, { pin, ...corpo }); if (ok) toast(ok); await entrarDono(true); await carregar(true); go(); }
@@ -658,6 +658,22 @@ function logoRecortada(img) {
   return dado;
 }
 
+// Esqueci o PIN: código de recuperação (entregue ao dono) + PIN novo
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'esqueciPin') dlg(`<h3>Esqueci o PIN</h3><p>Digite o <b>código de recuperação</b> que você recebeu e escolha um PIN novo. Cada código vale uma vez.</p>
+    <label>Código de recuperação</label><input type="text" id="rcCod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20">
+    <label>PIN novo (4 números)</label><input type="password" id="rcPin" inputmode="numeric" maxlength="4" autocomplete="new-password">
+    <label>Repita o PIN novo</label><input type="password" id="rcPin2" inputmode="numeric" maxlength="4" autocomplete="new-password">
+    <div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri" id="rcOk">Trocar PIN</button></div>`);
+  else if (b.id === 'rcOk') {
+    const cod = $('#rcCod').value, p1 = $('#rcPin').value, p2 = $('#rcPin2').value;
+    if (!/^\d{4}$/.test(p1)) { toast('O PIN precisa ter 4 números.', true); return; }
+    if (p1 !== p2) { toast('Os dois PINs não são iguais.', true); return; }
+    try { await api('pin-recupera', { codigo: cod, novo: p1 }); close(); toast('PIN trocado'); pin = p1; erroPin = ''; await entrarDono(); go(); }
+    catch (er) { toast(er.message, true); }
+  }
+});
 // Logo da loja: reduz no celular para 192 px antes de enviar (fica leve para a equipe baixar).
 document.addEventListener('change', async (e) => {
   if (e.target.id !== 'logoArq' || !e.target.files[0]) return;
