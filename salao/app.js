@@ -311,7 +311,7 @@ document.addEventListener('click', async (e) => {
     const i = Dd.f, s = st(cur, tab), sel = (s.miss[i] || '').split(' · ')[0], ob = (s.obs || {})[i] || '', modo = s.miss[i] ? 'falta' : 'fiz';
     dlg(`<h3>${esc(tq(i).q)}</h3>
     <div class="modoAv" role="tablist"><button data-modo="fiz" class="${modo === 'fiz' ? 'on' : ''}">✓ Fiz, mas…</button><button data-modo="falta" class="${modo === 'falta' ? 'on' : ''}">Não deu para fazer</button></div>
-    <div id="avFiz" ${modo === 'fiz' ? '' : 'hidden'}><p>A tarefa conta como <b>feita</b>. Escreva o que você encontrou (ex.: “sem maracujá e smoked ribs no estoque”). O gestor vê no Painel.</p><textarea id="obsF" placeholder="O que você encontrou?" maxlength="200">${esc(ob)}</textarea>
+    <div id="avFiz" ${modo === 'fiz' ? '' : 'hidden'}><p>A tarefa conta como <b>feita</b>. Escreva o que você encontrou nesta tarefa. O gestor vê no Painel.</p><textarea id="obsF" placeholder="O que você encontrou?" maxlength="200">${esc(ob)}</textarea>
       <div class="row">${ob ? '<button id="clrF">Tirar aviso</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okF">Marcar feito com aviso</button></div></div>
     <div id="avFalta" ${modo === 'falta' ? '' : 'hidden'}><p>Por que não deu para fazer? Com motivo, <b>não baixa a sua nota</b>.</p><div class="chips">${MOTIVOS.map((m) => `<button data-m="${m}" class="${sel === m ? 'on' : ''}">${m}</button>`).join('')}</div><textarea id="obs" placeholder="Observação (opcional)" maxlength="200"></textarea>
       <div class="row">${s.miss[i] ? '<button id="clr">Tirar falta</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okm">Marcar falta</button></div></div>`);
