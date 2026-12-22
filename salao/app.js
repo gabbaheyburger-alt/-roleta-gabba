@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222c'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222d'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,17 +139,35 @@ const age = (p) => Math.floor((Date.now() - p.em) / 864e5);
 const pessoasSel = (id, sel) => `<select id="${id}">${C.pessoas.map((p) => `<option ${p.n === sel ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select>`;
 const hora = () => { const h = Number(hm(Date.now()).slice(0, 2)); return h < 5 ? h + 24 : h; };
 
+const IC_PEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg>';
+const IC_DIARIO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/></svg>';
 function quick() {
-  const a = PEND.length;
-  return `<button class="qc ${a ? 'alert' : ''}" data-go="pendencias"><b>${a}</b><span>${a === 1 ? 'Pendência aberta' : 'Pendências abertas'}</span></button><button class="qc lt" data-go="diario"><b>${DIARIO.length}</b><span>Diário do dia</span></button>`;
+  const a = PEND.length, d = DIARIO.length, velha = a ? Math.max(...PEND.map(age)) : 0;
+  return `<button class="qc qp ${a ? 'tem' : ''}" data-go="pendencias"><i class="qi">${IC_PEND}${a ? '<em></em>' : ''}</i><b>${a}</b><span>${a === 1 ? 'Pendência aberta' : 'Pendências abertas'}</span><small>${a ? (velha ? `a mais antiga tem ${velha} ${velha === 1 ? 'dia' : 'dias'}` : 'aberta hoje') : 'tudo em dia'}</small></button>`
+    + `<button class="qc lt qd ${d ? 'tem' : ''}" data-go="diario"><i class="qi">${IC_DIARIO}</i><b>${d}</b><span>Diário do dia</span><small>${d ? (d === 1 ? '1 recado hoje' : d + ' recados hoje') : 'nenhum recado'}</small></button>`;
+}
+// anel em volta do avatar: quanto do dia a pessoa já marcou
+function anelAv(p) {
+  const f = role(p.n); let tot = 0, feitas = 0, enviados = 0, comTarefa = 0, mexeu = false, atual = -1;
+  TURNOS.forEach(([t], i) => {
+    const ids = tarefasDe(C, f, t, DOW).map((x) => x.id), s = st(p.n, t);
+    tot += ids.length; feitas += ids.filter((id) => s.done[id]).length;
+    if (Object.keys(s.done).length + Object.keys(s.miss).length || s.sent) mexeu = true;
+    if (ids.length) { comTarefa++; if (s.sent) enviados++; else if (atual < 0) atual = i; }
+  });
+  const pc = tot ? Math.round(feitas / tot * 100) : 0, completo = comTarefa > 0 && enviados === comTarefa;
+  const R = 31, c = 2 * Math.PI * R, cor = completo || pc === 100 ? '#22e58a' : pc >= 50 ? '#ffc53d' : '#ff3b5c';
+  return { pc, completo, atual: mexeu && !completo ? atual : -1,
+    html: `<span class="avr ${completo ? 'ok' : ''}" style="--cor:${cor}"><svg viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="${R}" class="tr"/><circle cx="35" cy="35" r="${R}" class="ar" style="stroke-dasharray:${c};--off:${c * (1 - pc / 100)}"/></svg>${av(p)}${completo ? '<i class="ck">✓</i>' : ''}</span>` };
 }
 function home() {
   const h = hora();
   $('#saud').textContent = h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!';
   $('#quick').innerHTML = quick();
-  $('#people').innerHTML = C.pessoas.map((p) => {
-    const dots = TURNOS.map(([t]) => { const s = st(p.n, t), k = Object.keys(s.done).length + Object.keys(s.miss).length; return `<span class="dot ${s.sent ? 'ok' : k ? 'mid' : ''}"></span>`; }).join('');
-    return `<button class="person" data-p="${esc(p.n)}">${av(p)}<span><b>${esc(p.n)}</b><span>${esc(role(p.n) || p.f)}</span></span><span class="st">${dots}</span></button>`;
+  $('#people').innerHTML = C.pessoas.map((p, i) => {
+    const A = anelAv(p);
+    const dots = TURNOS.map(([t], k) => { const s = st(p.n, t), n = Object.keys(s.done).length + Object.keys(s.miss).length; return `<span class="dot ${s.sent ? 'ok' : n ? 'mid' : ''} ${k === A.atual ? 'pulsa' : ''}"></span>`; }).join('');
+    return `<button class="person cascata" style="--i:${i}" data-p="${esc(p.n)}" aria-label="${esc(p.n)}, ${A.pc}% do dia">${A.html}<span><b>${esc(p.n)}</b><span>${esc(role(p.n) || p.f)}${A.completo ? ' · <em class="dia-ok">dia completo</em>' : ''}</span></span><span class="st">${dots}</span></button>`;
   }).join('') || '<div class="aviso"><b>Nenhuma pessoa cadastrada.</b> O dono ou gestor cadastra a equipe em <b>Ajustes</b> (com PIN).</div>';
 }
 function ring(pc) { const r = 42, c = 2 * Math.PI * r; return `<div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="${r}" stroke="#ffffff22" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="${r}" stroke="${pc == 100 ? '#3ecf7a' : '#f5f2dc'}" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pc / 100)}" style="transition:stroke-dashoffset .3s"/></svg><b>${pc}%</b></div>`; }
