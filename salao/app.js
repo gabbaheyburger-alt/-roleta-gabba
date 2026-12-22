@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222f'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222g'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,7 +25,7 @@ const qs = new URLSearchParams(location.search);
 const LOJA = (qs.get('loja') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const CLIENTE = (qs.get('c') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
 let SRV = '';
-let C = null, S = {}, DIA = '', DOW = 0, PEND = [], RESOLV = [], DIARIO = [], MINHA = {}, LOJAINFO = null, DEMO = false;
+let C = null, S = {}, DIA = '', DOW = 0, PEND = [], RESOLV = [], DIARIO = [], MINHA = {}, PPINS = [], LOJAINFO = null, DEMO = false;
 let D = null; // dados do dono (painel e ajustes), só depois do PIN
 let cur = null, tab = 'abertura', busca = '', dOk = '', ajT = 'abertura';
 const chavePin = 'salao-pin-' + (CLIENTE || (LOJA === 'demo' ? 'demo' : 'grupo-gabba'));
@@ -46,7 +46,7 @@ async function api(acao, corpo) {
     r = await fetch(SRV + '/salao/' + acao, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loja: LOJA, ...(CLIENTE ? { cliente: CLIENTE } : {}), ...corpo }) });
   } catch (e) { const er = new Error('Sem internet. Tente de novo quando a conexão voltar.'); er.rede = true; throw er; }
   let d = {}; try { d = await r.json(); } catch (e) { /* vazio */ }
-  if (!r.ok) { const er = new Error(d.erro || 'Algo deu errado. Tente de novo.'); er.status = r.status; er.codigo = d.erro; throw er; }
+  if (!r.ok) { const er = new Error(d.erro || 'Algo deu errado. Tente de novo.'); er.status = r.status; er.codigo = d.erro; er.dados = d; throw er; }
   return d;
 }
 function toast(msg, erro) { const t = $('#toast'); t.textContent = msg || 'Salvo'; t.classList.toggle('err', !!erro); t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), erro ? 3200 : 1300); }
@@ -58,7 +58,7 @@ function acao(op) {
   const ts = Date.now();
   const erro = aplicar(C, S, op, DIA, ts);
   if (erro) { toast(erro, true); return false; }
-  fila.push({ op, ts }); sv(chaveFila, fila);
+  fila.push({ op, ts, ppin: PPIN[op.pessoa] }); sv(chaveFila, fila);
   esvaziar();
   return true;
 }
@@ -74,6 +74,7 @@ async function esvaziar() {
         if (!fila.length && r.S && r.dia === DIA) { S = r.S; redesenhar(); }
       } catch (e) {
         if (e.rede) break;
+        if (e.dados && e.dados.ppin) { const n = a.op.pessoa; esquecerPPin(n); pedirPPin(n, () => { fila.forEach((x) => { if (x.op.pessoa === n) x.ppin = PPIN[n]; }); sv(chaveFila, fila); esvaziar(); }); break; }
         fila.shift(); sv(chaveFila, fila); toast(e.message, true); await carregar(true);
       }
     }
@@ -90,6 +91,53 @@ setInterval(() => { if (fila.length) esvaziar(); }, 20000);
 setInterval(() => { if (!fila.length && document.visibilityState === 'visible' && $('#dlg').hidden) carregar(true); }, 20000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !fila.length) carregar(true); });
 
+// ---------- PIN de cada pessoa ----------
+// Lembrado neste celular (localStorage) ou só enquanto o app está aberto (sessionStorage).
+const chavePP = 'salao-ppin-' + LOJA;
+const PPIN = Object.assign({}, (() => { try { return JSON.parse(sessionStorage.getItem(chavePP)) || {}; } catch (e) { return {}; } })(), ld(chavePP, {}));
+function guardarPPin(n, p, lembrar) {
+  PPIN[n] = p;
+  try { const ss = JSON.parse(sessionStorage.getItem(chavePP) || '{}'); ss[n] = p; sessionStorage.setItem(chavePP, JSON.stringify(ss)); } catch (e) { /* ok */ }
+  const L = ld(chavePP, {}); if (lembrar) L[n] = p; else delete L[n]; sv(chavePP, L);
+}
+function esquecerPPin(n) {
+  delete PPIN[n];
+  try { const ss = JSON.parse(sessionStorage.getItem(chavePP) || '{}'); delete ss[n]; sessionStorage.setItem(chavePP, JSON.stringify(ss)); } catch (e) { /* ok */ }
+  const L = ld(chavePP, {}); delete L[n]; sv(chavePP, L);
+}
+function comPPin(n, depois) {
+  if (PPINS.includes(n) && !PPIN[n]) return pedirPPin(n, depois);
+  if (!PPINS.includes(n)) return criarPPin(n, depois);
+  depois();
+}
+const lembrarHtml = '<label class="lembrar"><input type="checkbox" id="ppLem" checked> Lembrar neste celular</label>';
+function pedirPPin(n, depois) {
+  dlg(`<div class="ppd"><h3>Oi, ${esc(n)}</h3><p>Digite o seu PIN de 4 números.</p><input id="ppIn" class="pinbig" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN">${lembrarHtml}<p class="erro" id="ppErr"></p><p class="ppesq">Esqueceu? Peça ao gestor para zerar o seu PIN em Ajustes.</p><div class="row"><button id="cn">Cancelar</button></div></div>`);
+  const el = $('#ppIn'); setTimeout(() => el.focus(), 80);
+  el.oninput = async () => {
+    el.value = el.value.replace(/\D/g, '').slice(0, 4); if (el.value.length < 4) return;
+    const p = el.value; el.disabled = true;
+    try { await api('ppin', { pessoa: n, op: 'conferir', ppin: p }); guardarPPin(n, p, $('#ppLem').checked); close(); depois(); }
+    catch (e) { el.disabled = false; el.value = ''; el.focus(); $('#ppErr').textContent = e.message; el.classList.remove('treme'); void el.offsetWidth; el.classList.add('treme'); }
+  };
+}
+function criarPPin(n, depois) {
+  dlg(`<div class="ppd"><h3>${esc(n)}, crie o seu PIN</h3><p>4 números só seus. Ele protege o seu checklist: ninguém marca no seu nome.</p>
+    <input id="ppIn" class="pinbig" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN novo">
+    <input id="ppIn2" class="pinbig" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Repita o PIN" placeholder="repita">
+    ${lembrarHtml}<p class="erro" id="ppErr"></p><div class="row"><button id="cn">Cancelar</button><button class="pri" id="ppOk">Criar PIN</button></div></div>`);
+  setTimeout(() => $('#ppIn').focus(), 80);
+  $('#ppIn').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); if (e.target.value.length === 4) $('#ppIn2').focus(); };
+  $('#ppIn2').oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); };
+  $('#ppOk').onclick = async () => {
+    const a = $('#ppIn').value, b2 = $('#ppIn2').value;
+    if (!/^\d{4}$/.test(a)) { $('#ppErr').textContent = 'O PIN precisa ter 4 números.'; return; }
+    if (a !== b2) { $('#ppErr').textContent = 'Os dois PINs não são iguais.'; $('#ppIn2').value = ''; $('#ppIn2').focus(); return; }
+    try { await api('ppin', { pessoa: n, op: 'criar', novo: a }); PPINS.push(n); guardarPPin(n, a, $('#ppLem').checked); close(); toast('PIN criado'); depois(); }
+    catch (e) { $('#ppErr').textContent = e.message; }
+  };
+}
+
 // ---------- Carregar ----------
 function erroTela(titulo, texto) {
   $('#carregando').hidden = true;
@@ -104,7 +152,7 @@ async function carregar(silencioso) {
     if (!silencioso) erroTela('Não deu para abrir', esc(e.message) + '<br><br><button class="btn2" onclick="location.reload()">Tentar de novo</button>');
     return;
   }
-  LOJAINFO = r.loja; DEMO = r.demo; C = r.config; DIA = r.dia; DOW = diaSemana(DIA); PEND = r.pend; RESOLV = r.resolvidas; DIARIO = r.diario; MINHA = r.minha || {};
+  LOJAINFO = r.loja; DEMO = r.demo; C = r.config; DIA = r.dia; DOW = diaSemana(DIA); PEND = r.pend; RESOLV = r.resolvidas; DIARIO = r.diario; MINHA = r.minha || {}; PPINS = r.ppins || [];
   S = r.S;
   for (const a of fila) aplicar(C, S, a.op, DIA, a.ts); // o que ainda não chegou ao servidor continua aparecendo
   $('#carregando').hidden = true; $('#erroTela').hidden = true; $('#nav').hidden = false;
@@ -246,7 +294,7 @@ const vibra = (n) => { if (navigator.vibrate) navigator.vibrate(n); };
 // ---------- Toques ----------
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return; const Dd = b.dataset;
-  if (Dd.p) { cur = Dd.p; const h = hora(); tab = h < 17 ? 'abertura' : h < 22 ? 'turno' : 'fechamento'; if (!role(cur)) askRole(); else go('lista'); }
+  if (Dd.p) { const nm = Dd.p; comPPin(nm, () => { cur = nm; const h = hora(); tab = h < 17 ? 'abertura' : h < 22 ? 'turno' : 'fechamento'; if (!role(cur)) askRole(); else go('lista'); }); }
   else if (b.id === 'troca') askRole();
   else if (Dd.r) { if (acao({ tipo: 'role', pessoa: cur, funcao: Dd.r })) { close(); go('lista'); } }
   else if (Dd.t && !b.closest('#vAjustes')) { tab = Dd.t; list(); }
@@ -751,7 +799,7 @@ function ajustes() {
  ${DEMO ? '' : '<div class="add"><input type="text" id="novaLoja" placeholder="Nova loja" maxlength="40"><button id="addL">Adicionar loja</button></div>'}
  <p class="hint" style="margin-top:8px"><a class="lnk" href="qr.html" target="_blank" rel="noopener">QR code das lojas para imprimir</a></p>
  <h2>Pessoas</h2><p class="hint">Função fixa ou Folguista (escolhe a função no dia em que cobre a folga). Remover alguém não apaga o histórico.</p>
- ${Cd.pessoas.map((p, i) => `<div class="rowp">${av(p)}<b>${esc(p.n)}</b><select data-pf="${i}" aria-label="Função de ${esc(p.n)}">${funOpts(p.f, 1)}</select><button class="x" data-pdel="${i}" aria-label="Remover">×</button></div>`).join('')}
+ ${Cd.pessoas.map((p, i) => `<div class="rowp">${av(p)}<b>${esc(p.n)}</b><select data-pf="${i}" aria-label="Função de ${esc(p.n)}">${funOpts(p.f, 1)}</select>${PPINS.includes(p.n) ? `<button class="btn2 ppz" data-ppz="${esc(p.n)}" title="Zerar o PIN de ${esc(p.n)}">PIN</button>` : ''}<button class="x" data-pdel="${i}" aria-label="Remover">×</button></div>`).join('')}
  <div class="add"><input type="text" id="novoNome" placeholder="Nome de quem entrou" maxlength="30"><select id="novaF">${funOpts('', 1)}</select><button id="addP">Adicionar</button></div>
  <h2>Funções e rondas</h2><p class="hint">Cada função pode ter uma ronda com botão de horário, como banheiro e salão.</p>
  ${Cd.funcoes.map((f, i) => `<div class="fun"><div><b>${esc(f.n)}</b><small style="display:block;color:var(--mut);font-size:13px">${esc(f.s || 'Salão')} · ${f.ronda && f.ronda.min ? esc(f.ronda.t) : 'sem ronda'}${f.prazo && (f.prazo.abertura || f.prazo.fechamento) ? ' · prazo próprio' : ''}</small></div><button class="btn2" data-fed="${i}">Editar</button><button class="x" data-fdel="${i}" aria-label="Remover função">×</button></div>`).join('')}
@@ -842,6 +890,8 @@ async function aj(b, Dd) {
   else if (Dd.fdsd !== undefined) { const f = D.config.prazoFds, d = +Dd.fdsd; if (!f) return; f.dias = f.dias.includes(d) ? f.dias.filter((x) => x !== d) : [...f.dias, d]; if (!f.dias.length) delete D.config.prazoFds; salvarC(); }
   else if (b.id === 'esvaziar') dlg(`<h3>Apagar todas as tarefas?</h3><p>Apaga as <b>${D.config.tarefas.length} tarefas</b> de abertura, durante e fechamento de <b>${esc(LOJAINFO.nome)}</b>, para você criar as desta loja do zero. As outras lojas não mudam. Pessoas, funções, rondas e prazos continuam.</p><div class="row"><button id="cn">Cancelar</button><button class="pri perigo" id="esvaziarOk">Apagar tarefas</button></div>`);
   else if (b.id === 'esvaziarOk') { D.config.tarefas = []; close(); salvarC(); }
+  else if (Dd.ppz) dlg(`<h3>Zerar o PIN de ${esc(Dd.ppz)}?</h3><p>Use quando a pessoa esqueceu. No próximo toque no nome, ela cria um PIN novo. Nada do que ela marcou muda.</p><div class="row"><button id="cn">Cancelar</button><button class="pri" data-ppzok="${esc(Dd.ppz)}">Zerar PIN</button></div>`);
+  else if (Dd.ppzok) { close(); await donoAcao('dono-ppin-zerar', { nome: Dd.ppzok }, 'PIN zerado'); }
   else if (b.id === 'zerar') dlg(`<h3>Zerar todos os registros?</h3><p>Apaga checklists, rondas, envios, pendências e diário de <b>${esc(D.loja ? D.loja.nome : 'esta loja')}</b>. <b>Não dá para desfazer.</b> Equipe, tarefas, prazos e PIN continuam.</p><label>Para confirmar, escreva ZERAR</label><input type="text" id="zerarTxt" autocomplete="off" autocapitalize="characters" maxlength="10"><div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri perigo" id="zerarOk">Zerar</button></div>`);
   else if (b.id === 'zerarOk') {
     const t = $('#zerarTxt').value.trim().toUpperCase(); if (t !== 'ZERAR') { toast('Escreva ZERAR para confirmar.', true); $('#zerarTxt').focus(); return; }

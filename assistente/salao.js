@@ -120,6 +120,25 @@ export class SalaoDB {
     di.forEach((e, i) => { const id = 'dd' + i; this.sql.exec('INSERT INTO diario (cliente, loja, id, dia, em, dados) VALUES (?, ?, ?, ?, ?, ?)', 'demo', 'demo', id, e.dia, agora - 864e5, JSON.stringify({ id, ...e })); });
     this.meta('demo:dia', hoje);
     this.meta('pin:demo', null); // PIN da demonstração é público: 1234
+    for (const n of ['Ana', 'Bruno', 'Carla']) this.meta('ppin:demo:demo:' + n, null); // PINs pessoais da demonstração somem todo dia
+  }
+
+  // ---------- PIN de cada pessoa (equipe) ----------
+  // Guardado embaralhado (hash + sal). Se a pessoa ainda não criou, as marcações passam sem PIN.
+  ppinChave(cliente, loja, nome) { return 'ppin:' + cliente + ':' + loja + ':' + nome; }
+  temPPin(cliente, loja, nome) { return !!this.meta(this.ppinChave(cliente, loja, nome)); }
+  async conferirPPin(cliente, loja, nome, ppin) {
+    const k = this.ppinChave(cliente, loja, nome), salvo = this.meta(k);
+    if (!salvo) return '';
+    const ate = Number(this.meta('trava:' + k) || 0);
+    if (ate > Date.now()) return 'Muitas tentativas erradas. Espere ' + Math.ceil((ate - Date.now()) / 60e3) + ' min ou peça ao gestor.';
+    const { h, s } = JSON.parse(salvo);
+    if ((await hashPin(String(ppin || ''), s)) !== h) {
+      const n = Number(this.meta('erros:' + k) || 0) + 1;
+      if (n >= ERROS_PIN) { this.meta('trava:' + k, Date.now() + TRAVA_MS); this.meta('erros:' + k, 0); } else this.meta('erros:' + k, n);
+      return 'PIN errado.';
+    }
+    this.meta('erros:' + k, 0); return '';
   }
 
   // ---------- PIN ----------
@@ -177,7 +196,8 @@ export class SalaoDB {
       resolvidas: P.filter((p) => p.baixa).sort((a, b) => b.baixa.em - a.baixa.em).slice(0, 8),
       // recados privados (só para o dono) nunca saem daqui para a equipe
       diario: this.diario(cliente, loja, dia).filter((e) => !e.priv).map(({ lido, ...e }) => e),
-      minha: this.minhaSemana(cliente, loja, C, dia)
+      minha: this.minhaSemana(cliente, loja, C, dia),
+      ppins: C.pessoas.filter((p) => this.temPPin(cliente, loja, p.n)).map((p) => p.n)
     };
   }
   minhaSemana(cliente, loja, C, dia) {
@@ -202,16 +222,32 @@ export class SalaoDB {
     try {
       if (acao === 'pin-recupera') return await this.recuperarPin(cliente, c);
       if (acao.startsWith('dono')) return await this.dono(acao, c, L, agora);
-      return this.equipe(acao, c, L, agora);
+      return await this.equipe(acao, c, L, agora);
     } catch (e) {
       return json({ erro: e && e.message ? e.message : 'Algo deu errado.' }, 400);
     }
   }
 
-  equipe(acao, c, { cliente, loja, lojaInfo }, agora) {
+  async equipe(acao, c, { cliente, loja, lojaInfo }, agora) {
     const C = this.config(cliente, loja);
     if (acao === 'estado') return json({ loja: lojaInfo, demo: cliente === 'demo', ...this.estadoEquipe(cliente, loja, agora) });
+    if (acao === 'ppin') {
+      const nome = limpa(c.pessoa, 40);
+      if (!C.pessoas.some((p) => p.n === nome)) throw new Error('Pessoa não encontrada. Atualize a página.');
+      if (c.op === 'criar') {
+        if (this.temPPin(cliente, loja, nome)) throw new Error('Essa pessoa já tem PIN. Se esqueceu, peça ao gestor para zerar.');
+        if (!/^\d{4}$/.test(String(c.novo))) throw new Error('O PIN precisa ter 4 números.');
+        const s = crypto.randomUUID();
+        this.meta(this.ppinChave(cliente, loja, nome), JSON.stringify({ h: await hashPin(String(c.novo), s), s }));
+        return json({ ok: true });
+      }
+      const erro = await this.conferirPPin(cliente, loja, nome, c.ppin);
+      return erro ? json({ erro, ppin: true }, 401) : json({ ok: true });
+    }
     if (acao === 'acao') {
+      const quem = limpa((c.op || {}).pessoa, 40);
+      const erroP = await this.conferirPPin(cliente, loja, quem, c.ppin);
+      if (erroP) return json({ erro: 'Digite o PIN de ' + quem + ' de novo.', ppin: true, pessoa: quem }, 401);
       // horário do toque no celular (pode ter ficado sem internet); aceita até 12 h para trás
       let ts = Number(c.ts);
       if (!Number.isFinite(ts) || ts > agora + 5 * 60e3 || ts < agora - 12 * 3600e3) ts = agora;
@@ -282,6 +318,11 @@ export class SalaoDB {
       novo.pessoas = atual.pessoas.map((p) => ({ ...p, f: novo.funcoes.some((f) => f.n === p.f) || p.f === FOLG ? p.f : FOLG }));
       this.salvarConfig(cliente, loja, novo);
       return json({ ok: true, config: novo });
+    }
+    if (acao === 'dono-ppin-zerar') {
+      const k = this.ppinChave(cliente, loja, limpa(c.nome, 40));
+      this.meta(k, null); this.meta('trava:' + k, null); this.meta('erros:' + k, null);
+      return json({ ok: true });
     }
     if (acao === 'dono-zerar') {
       // Apaga só os registros desta loja (marcações, rondas, envios, pendências e diário). Equipe, tarefas, prazos e PIN ficam.

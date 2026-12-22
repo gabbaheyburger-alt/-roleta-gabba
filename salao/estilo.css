@@ -638,3 +638,15 @@ header{position:sticky!important;top:0}
 .ms-bol i.hj{outline:2px solid #f4f4f8;outline-offset:2px}
 .ms-frase{margin:10px 0 0;font-size:13px;color:#c9cbe0}
 @media (prefers-reduced-motion:no-preference){.ms-seq.on .ms-fogo{display:inline-block;animation:chama 2.4s ease-in-out infinite;transform-origin:50% 90%}@keyframes chama{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.08) rotate(-3deg)}}}
+
+/* ===== PIN de cada pessoa ===== */
+.ppd{text-align:center}
+.ppd .pinbig{display:block;width:100%;max-width:220px;margin:12px auto 0;text-align:center;font:700 30px 'JetBrains Mono',monospace;letter-spacing:.5em;padding:12px 0 12px .5em;border-radius:16px;border:1px solid #2a3050;background:#05060c!important;color:#f4f4f8}
+.ppd .pinbig::placeholder{font:500 16px Inter,sans-serif;letter-spacing:0;color:#5a6080}
+.ppd .lembrar{display:inline-flex;align-items:center;gap:8px;margin:14px 0 0;font-size:14px;color:#c9cbe0;font-weight:500}
+.ppd .lembrar input{width:20px;height:20px;accent-color:#22e58a}
+.ppd .erro{min-height:20px;margin:8px 0 0;color:#ff6b81!important;font-size:14px}
+.ppd .ppesq{font-size:12px;color:#9aa0b8!important}
+.treme{animation:treme .35s}
+@keyframes treme{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.rowp .ppz{padding:6px 10px;font-size:13px;min-height:0}
