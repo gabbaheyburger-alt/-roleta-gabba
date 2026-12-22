@@ -8,9 +8,13 @@
 
 export const FOLG = 'Folguista';
 export const TURNOS = [['abertura', 'Abertura'], ['turno', 'Durante'], ['fechamento', 'Fechamento']];
-export const MOTIVOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado', 'Não deu tempo'];
-export const TIPOS_P = ['Crédito de cliente', 'Item faltou', 'Outro'];
-export const COMO_BAIXA = ['Cliente voltou e recebeu', 'Devolvido em dinheiro/Pix', 'Cliente desistiu', 'Outro'];
+export const MOTIVOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado', 'Não deu tempo', 'Outro'];
+// Causa de fora: a falta sai da conta da nota. "Não deu tempo" e "Outro" contam como não feito.
+export const MOTIVOS_JUSTOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado'];
+export const faltaJusta = (m) => MOTIVOS_JUSTOS.includes(String(m || '').split(' · ')[0]);
+export const TIPOS_P = ['Crédito de cliente', 'Item faltou', 'Aguardando estoque', 'Outro'];
+export const MOTIVOS_ESTOQUE = ['Acabou no estoque', 'Pedido, aguardando']; // viram pendência até chegar
+export const COMO_BAIXA = ['Cliente voltou e recebeu', 'Devolvido em dinheiro/Pix', 'Cliente desistiu', 'Chegou do estoque', 'Outro'];
 export const TIPOS_D = ['Intercorrência', 'Observação', 'Ajuda entre a equipe', 'Desabafo'];
 export const CORES = ['#c8102e', '#1d5fa8', '#7a3fb0', '#1f8a4c', '#c96a00', '#0f7c86', '#8a5a2b', '#d1366f'];
 export const RONDA_MIN = [0, 30, 60, 90, 120, 180];
@@ -112,6 +116,9 @@ export function aplicar(C, S, op, dia, ts) {
       const s = turnoDe(S, nome, turno);
       delete s.miss[op.item];
       if (op.feito === false) delete s.done[op.item]; else s.done[op.item] = h;
+      // "Feito, mas…": feito com observação (ex.: conferiu, mas faltou produto)
+      const ob = op.feito === false ? '' : limpa(op.obs, 200);
+      if (ob) { s.obs = s.obs || {}; s.obs[op.item] = ob; } else if (s.obs) delete s.obs[op.item];
       return '';
     }
     case 'falta': {
@@ -121,7 +128,8 @@ export function aplicar(C, S, op, dia, ts) {
       if (!op.motivo) { delete s.miss[op.item]; return ''; }
       const m = MOTIVOS.includes(op.motivo) ? op.motivo : 'Falta';
       const o = limpa(op.obs, 200);
-      delete s.done[op.item]; s.miss[op.item] = o ? m + ' · ' + o : m; return '';
+      if (m === 'Outro' && !o) return 'Em "Outro", escreva a justificativa.';
+      delete s.done[op.item]; if (s.obs) delete s.obs[op.item]; s.miss[op.item] = o ? m + ' · ' + o : m; return '';
     }
     case 'ronda': {
       S.p = S.p || {}; S.p[nome] = S.p[nome] || {};
@@ -153,7 +161,9 @@ export function aplicar(C, S, op, dia, ts) {
       const prazo = prazoDo(C, dia, turno, funcao);
       const minutos = minutosNoDia(ts, dia);
       s.sent = h;
-      s.snap = { f: funcao, tot, feitas, pc: tot ? Math.round(feitas / tot * 100) : 100, faltas, nao, prazo, atraso: prazo ? Math.max(0, minutos - minPrazo(prazo)) : 0 };
+      const avisos = lista.filter((x) => s.done[x.id] && (s.obs || {})[x.id]).map((x) => ({ q: x.q, o: s.obs[x.id] }));
+      const conta = tot - faltas.filter((x) => faltaJusta(x.m)).length; // falta com causa de fora sai da conta da nota
+      s.snap = { f: funcao, tot, feitas, pc: conta > 0 ? Math.round(feitas / conta * 100) : 100, faltas, nao, avisos, prazo, atraso: prazo ? Math.max(0, minutos - minPrazo(prazo)) : 0 };
       return '';
     }
     default: return 'Ação desconhecida.';
@@ -162,11 +172,14 @@ export function aplicar(C, S, op, dia, ts) {
 
 // ---------- Contas do painel (nota da semana) ----------
 // Um "turno trabalhado" = dia em que a pessoa enviou abertura ou fechamento.
+// Conta da nota: tarefas feitas ÷ (total − faltas com causa de fora: estoque, pedido, quebrado).
+export const contaSnap = (x) => Math.max(0, x.tot - (x.faltas || []).filter((y) => faltaJusta(y.m)).length);
+export const pcSnap = (x) => { const c = contaSnap(x); return c > 0 ? Math.round(x.feitas / c * 100) : 100; };
 export function resumoDoDia(S, nome) {
   const P = (S.p || {})[nome] || {};
   const snaps = ['abertura', 'fechamento'].map((t) => (P[t] || {}).snap).filter(Boolean);
   if (!snaps.length) return null;
-  const tot = snaps.reduce((a, x) => a + x.tot, 0), feitas = snaps.reduce((a, x) => a + x.feitas, 0);
+  const tot = snaps.reduce((a, x) => a + contaSnap(x), 0), feitas = snaps.reduce((a, x) => a + x.feitas, 0);
   return { pc: tot ? Math.round(feitas / tot * 100) : 100, atrasos: snaps.filter((x) => x.atraso > 0).length, rondas: (P.rondas || []).length, f: snaps[0].f,
     esquecidos: snaps.flatMap((x) => [...x.nao, ...x.faltas.map((y) => y.q)]) };
 }

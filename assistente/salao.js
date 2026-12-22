@@ -21,7 +21,7 @@
  * Cliente "grupo-gabba" = lojas do Grupo Gabba. Cliente "demo" = loja de demonstração, que se apaga todo dia.
  * Clientes futuros da Mettra ganham outro código de cliente e nunca enxergam os dados de outro cliente.
  */
-import { PADRAO, FOLG, CORES, TIPOS_P, COMO_BAIXA, TIPOS_D, novaConfig, aplicar, limparConfig, diaDo, horaDe, somarDias, turnoDe, semanaDaPessoa } from './salao-regras.js';
+import { PADRAO, FOLG, CORES, TIPOS_P, COMO_BAIXA, TIPOS_D, MOTIVOS_ESTOQUE, novaConfig, aplicar, limparConfig, diaDo, horaDe, somarDias, turnoDe, semanaDaPessoa } from './salao-regras.js';
 
 const LOJAS_GABBA = [['gabba', 'Gabba Hey Burger', 0], ['uau', 'Uau! Pastelaria', 1], ['feijuca', 'Feijuca do Gabba', 1]];
 const MAX_CORPO = 80000;
@@ -255,6 +255,16 @@ export class SalaoDB {
       const erro = aplicar(C, S, c.op || {}, dia, ts);
       if (erro) return json({ erro }, 400);
       this.salvarDia(cliente, loja, dia, S);
+      // falta por estoque vira pendência "Aguardando estoque" (uma só por tarefa até alguém dar baixa)
+      const op = c.op || {};
+      if (op.tipo === 'falta' && MOTIVOS_ESTOQUE.includes(op.motivo)) {
+        const t = C.tarefas.find((x) => x.id === op.item);
+        if (t && !this.pendencias(cliente, loja).some((p) => p.item === op.item && !p.baixa)) {
+          const obs = limpa(op.obs, 200);
+          const p = { id: novoId('p'), tipo: 'Aguardando estoque', cli: 'Aguardando do estoque', tel: '', oq: t.q + (obs ? ' · ' + obs : ''), por: quem, em: ts, item: op.item, motivo: op.motivo };
+          this.sql.exec('INSERT INTO pendencias (cliente, loja, id, em, dados) VALUES (?, ?, ?, ?, ?)', cliente, loja, p.id, p.em, JSON.stringify(p));
+        }
+      }
       return json({ ok: true, dia, S: dia === diaDo(agora) ? S : this.diaDados(cliente, loja, diaDo(agora)) });
     }
     if (acao === 'pend-nova') {
