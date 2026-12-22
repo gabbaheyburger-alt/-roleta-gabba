@@ -170,6 +170,29 @@ export function resumoDoDia(S, nome) {
   return { pc: tot ? Math.round(feitas / tot * 100) : 100, atrasos: snaps.filter((x) => x.atraso > 0).length, rondas: (P.rondas || []).length, f: snaps[0].f,
     esquecidos: snaps.flatMap((x) => [...x.nao, ...x.faltas.map((y) => y.q)]) };
 }
+// "Minha semana" da tela da pessoa: nota dos últimos 7 dias, da semana anterior, bolinhas e sequência no prazo.
+// dias: [{ d, S }] do mais antigo ao mais novo, terminando hoje. Só lê; não grava nada.
+export function semanaDaPessoa(dias, nome) {
+  const R = dias.map(({ d, S }) => {
+    const P = (S.p || {})[nome], r = resumoDoDia(S, nome);
+    const trabalhou = !!P && (['abertura', 'turno', 'fechamento'].some((x) => P[x] && (P[x].sent || Object.keys(P[x].done || {}).length)) || (P.rondas || []).length > 0);
+    const dois = !!(P && P.abertura && P.abertura.snap && P.fechamento && P.fechamento.snap);
+    return { d, r, trabalhou, emDia: !!r && dois && r.atrasos === 0 };
+  });
+  const ult = R.slice(-7), ant = R.slice(-14, -7);
+  const nota = notaDaSemana(ult.filter((x) => x.r).map((x) => x.r)), notaAnt = notaDaSemana(ant.filter((x) => x.r).map((x) => x.r));
+  let seq = 0;
+  for (let i = R.length - 1; i >= 0; i--) {
+    const x = R[i];
+    if (i === R.length - 1 && !x.emDia) continue; // hoje ainda não fechou: não quebra a sequência
+    if (!x.trabalhou) continue; // folga não quebra
+    if (x.emDia) seq++; else break;
+  }
+  return {
+    nota: nota ? Math.round(nota.nota * 10) / 10 : null, notaAnt: notaAnt ? Math.round(notaAnt.nota * 10) / 10 : null, seq,
+    dias: ult.map((x) => ({ d: x.d, pc: x.r ? x.r.pc : null, at: x.r ? x.r.atrasos : 0, t: x.trabalhou }))
+  };
+}
 export function notaDaSemana(dias) {
   if (!dias.length) return null;
   const avg = Math.round(dias.reduce((a, x) => a + x.pc, 0) / dias.length);

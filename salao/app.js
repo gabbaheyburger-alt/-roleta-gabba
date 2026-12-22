@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222e'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222f'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,7 +25,7 @@ const qs = new URLSearchParams(location.search);
 const LOJA = (qs.get('loja') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const CLIENTE = (qs.get('c') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
 let SRV = '';
-let C = null, S = {}, DIA = '', DOW = 0, PEND = [], RESOLV = [], DIARIO = [], LOJAINFO = null, DEMO = false;
+let C = null, S = {}, DIA = '', DOW = 0, PEND = [], RESOLV = [], DIARIO = [], MINHA = {}, LOJAINFO = null, DEMO = false;
 let D = null; // dados do dono (painel e ajustes), só depois do PIN
 let cur = null, tab = 'abertura', busca = '', dOk = '', ajT = 'abertura';
 const chavePin = 'salao-pin-' + (CLIENTE || (LOJA === 'demo' ? 'demo' : 'grupo-gabba'));
@@ -104,7 +104,7 @@ async function carregar(silencioso) {
     if (!silencioso) erroTela('Não deu para abrir', esc(e.message) + '<br><br><button class="btn2" onclick="location.reload()">Tentar de novo</button>');
     return;
   }
-  LOJAINFO = r.loja; DEMO = r.demo; C = r.config; DIA = r.dia; DOW = diaSemana(DIA); PEND = r.pend; RESOLV = r.resolvidas; DIARIO = r.diario;
+  LOJAINFO = r.loja; DEMO = r.demo; C = r.config; DIA = r.dia; DOW = diaSemana(DIA); PEND = r.pend; RESOLV = r.resolvidas; DIARIO = r.diario; MINHA = r.minha || {};
   S = r.S;
   for (const a of fila) aplicar(C, S, a.op, DIA, a.ts); // o que ainda não chegou ao servidor continua aparecendo
   $('#carregando').hidden = true; $('#erroTela').hidden = true; $('#nav').hidden = false;
@@ -170,6 +170,19 @@ function home() {
     return `<button class="person cascata" style="--i:${i}" data-p="${esc(p.n)}" aria-label="${esc(p.n)}, ${A.pc}% do dia">${A.html}<span><b>${esc(p.n)}</b><span>${esc(role(p.n) || p.f)}${A.completo ? ' · <em class="dia-ok">dia completo</em>' : ''}</span></span><span class="st">${dots}</span></button>`;
   }).join('') || '<div class="aviso"><b>Nenhuma pessoa cadastrada.</b> O dono ou gestor cadastra a equipe em <b>Ajustes</b> (com PIN).</div>';
 }
+// cartão "Minha semana": a pessoa comparada com ela mesma (sem ranking)
+function minhaSemana(nome) {
+  const m = MINHA[nome]; if (!m) return '';
+  const cor = (n) => (n == null ? '' : n >= 8 ? 'ok' : n >= 6 ? 'lo' : 'bad');
+  const dif = m.nota != null && m.notaAnt != null ? Math.round((m.nota - m.notaAnt) * 10) / 10 : null;
+  const seta = dif == null ? '<small class="ms-sub">primeira semana</small>' : dif > 0 ? `<small class="ms-sub up">▲ +${num(dif, 1)} vs semana passada</small>` : dif < 0 ? `<small class="ms-sub down">▼ ${num(dif, 1)} vs semana passada</small>` : '<small class="ms-sub">igual à semana passada</small>';
+  const DL = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const bol = m.dias.map((x) => `<i class="${x.pc == null ? (x.t ? 'bad' : 'nd') : x.pc >= 90 && !x.at ? 'ok' : x.pc >= 70 ? 'lo' : 'bad'} ${x.d === DIA ? 'hj' : ''}" title="${x.pc == null ? (x.t ? 'sem envio' : 'sem registro') : x.pc + '%'}"><span>${DL[diaSemana(x.d)]}</span></i>`).join('');
+  const frase = m.seq >= 5 ? 'Sequência forte. Não deixa cair!' : m.seq >= 1 ? 'Envie no prazo hoje para somar mais um.' : 'Envie abertura e fechamento no prazo para começar.';
+  return `<div class="ms"><div class="ms-top"><div class="ms-nota"><small>Minha semana</small><b class="mono ${cor(m.nota)}">${m.nota == null ? '—' : num(m.nota, 1)}</b>${seta}</div>
+    <div class="ms-seq ${m.seq ? 'on' : ''}"><span class="ms-fogo" aria-hidden="true">🔥</span><b class="mono">${m.seq}</b><small>${m.seq === 1 ? 'dia seguido' : 'dias seguidos'}<br>no prazo</small></div></div>
+    <div class="ms-bol">${bol}</div><p class="ms-frase">${frase}</p></div>`;
+}
 function ring(pc) { const r = 42, c = 2 * Math.PI * r; return `<div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="${r}" stroke="#ffffff22" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="${r}" stroke="${pc == 100 ? '#3ecf7a' : '#f5f2dc'}" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pc / 100)}" style="transition:stroke-dashoffset .3s"/></svg><b>${pc}%</b></div>`; }
 // contagem até a próxima ronda (só mostra; não grava nada)
 function contagem() {
@@ -187,6 +200,7 @@ function list() {
   const s = st(cur, tab), F = FN(r);
   $('#who').innerHTML = `${av(p)}<div><h2>${esc(p.n)}</h2><span>${esc(r)}${p.f === FOLG ? ' · <button class="lnk" id="troca">trocar função</button>' : ''}</span></div>`;
   $('#pendBar').innerHTML = quick();
+  $('#minha').innerHTML = minhaSemana(cur);
   $('#seg').innerHTML = TURNOS.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
   const hl = helps(cur, tab), all = items(cur, tab), tot = all.length + hl.length;
   const k = all.filter((i) => s.done[i.id] || s.miss[i.id]).length + hl.filter((x) => (AJ()[x.id] || {}).por === cur).length, pc = tot ? Math.round(k / tot * 100) : 100;

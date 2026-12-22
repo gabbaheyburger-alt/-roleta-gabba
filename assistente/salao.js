@@ -21,7 +21,7 @@
  * Cliente "grupo-gabba" = lojas do Grupo Gabba. Cliente "demo" = loja de demonstração, que se apaga todo dia.
  * Clientes futuros da Mettra ganham outro código de cliente e nunca enxergam os dados de outro cliente.
  */
-import { PADRAO, FOLG, CORES, TIPOS_P, COMO_BAIXA, TIPOS_D, novaConfig, aplicar, limparConfig, diaDo, horaDe, somarDias, turnoDe } from './salao-regras.js';
+import { PADRAO, FOLG, CORES, TIPOS_P, COMO_BAIXA, TIPOS_D, novaConfig, aplicar, limparConfig, diaDo, horaDe, somarDias, turnoDe, semanaDaPessoa } from './salao-regras.js';
 
 const LOJAS_GABBA = [['gabba', 'Gabba Hey Burger', 0], ['uau', 'Uau! Pastelaria', 1], ['feijuca', 'Feijuca do Gabba', 1]];
 const MAX_CORPO = 80000;
@@ -176,8 +176,13 @@ export class SalaoDB {
       pend: P.filter(aberta),
       resolvidas: P.filter((p) => p.baixa).sort((a, b) => b.baixa.em - a.baixa.em).slice(0, 8),
       // recados privados (só para o dono) nunca saem daqui para a equipe
-      diario: this.diario(cliente, loja, dia).filter((e) => !e.priv).map(({ lido, ...e }) => e)
+      diario: this.diario(cliente, loja, dia).filter((e) => !e.priv).map(({ lido, ...e }) => e),
+      minha: this.minhaSemana(cliente, loja, C, dia)
     };
+  }
+  minhaSemana(cliente, loja, C, dia) {
+    const dias = []; for (let k = 29; k >= 0; k--) { const d = somarDias(dia, -k); dias.push({ d, S: this.diaDados(cliente, loja, d) }); }
+    return Object.fromEntries(C.pessoas.map((p) => [p.n, semanaDaPessoa(dias, p.n)]));
   }
 
   // ---------- Entrada ----------

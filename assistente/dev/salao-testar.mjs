@@ -147,6 +147,17 @@ await teste('esqueci o PIN: código errado é recusado e o PIN continua', async 
   verdade(r.erro && /errado/.test(r.erro), 'aceitou código errado');
   verdade(!(await chamar('dono', { loja: 'gabba', pin: '4321' })).erro, 'PIN antigo parou de funcionar');
 });
+await teste('minha semana: nota, comparação e sequência no prazo', async () => {
+  const { semanaDaPessoa } = await import('../salao-regras.js');
+  const snap = (pc, atraso = 0) => ({ snap: { f: 'Recepção', tot: 10, feitas: pc / 10, pc, faltas: [], nao: [], prazo: '17:00', atraso }, sent: '16:50', done: {}, miss: {} });
+  const dia = (d, pc, atraso) => ({ d, S: pc == null ? {} : { p: { Ana: { abertura: snap(pc, atraso), fechamento: snap(pc) } } } });
+  const D = ['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06','2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'];
+  const dias = D.map((d, i) => dia(d, i < 7 ? 70 : i === 9 ? null : 90, i === 8 ? 10 : 0));
+  const m = semanaDaPessoa(dias, 'Ana');
+  igual(m.notaAnt, 7); igual(m.nota, 8.6); // 90% → 9,0 − 0,4 (1 atraso)
+  igual(m.seq, 4); // 14, 13, 12, 11 no prazo; 10 folga; 9 atrasou
+  igual(m.dias.length, 7);
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
