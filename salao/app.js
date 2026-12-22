@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222d'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222e'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -255,7 +255,14 @@ document.addEventListener('click', async (e) => {
   else if (b.id === 'sendBtn') {
     const s = st(cur, tab), all = items(cur, tab), hl = helps(cur, tab);
     const pend = [...hl.filter((x) => (AJ()[x.id] || {}).por !== cur).map((x) => ({ q: 'Ajudar: ' + x.q })), ...all.filter((i) => !s.done[i.id] && !s.miss[i.id])];
-    dlg(pend.length ? `<h3>Faltam ${pend.length} ${pend.length > 1 ? 'tarefas' : 'tarefa'}</h3><p>${pend.map((i) => esc(i.q)).join(' · ')}</p><p>Se enviar assim, elas contam como não feitas.</p><div class="row"><button id="cn">Voltar</button><button class="pri" id="conf">Enviar assim</button></div>`
+    const tot = all.length + hl.length, feitas = tot - pend.length, pc = tot ? Math.round(feitas / tot * 100) : 100, nada = feitas === 0 && tot > 0;
+    dlg(pend.length ? `<div class="avisoEnv ${nada ? 'grave' : ''}"><i class="ae-ic" aria-hidden="true">!</i>
+      <h3>${nada ? 'Você não marcou nenhuma tarefa' : `${pend.length} ${pend.length > 1 ? 'tarefas estão' : 'tarefa está'} sem marcar`}</h3>
+      <p>Se enviar agora, ${pend.length > 1 ? 'elas contam' : 'ela conta'} como <b>não ${pend.length > 1 ? 'feitas' : 'feita'}</b> e o gestor vê no Painel.</p>
+      <div class="ae-pc"><div class="ae-bar"><i style="width:${pc}%"></i></div><span><b>${feitas} de ${tot}</b> marcadas · este envio vale <b>${pc}%</b></span></div>
+      <ul class="ae-lista">${pend.slice(0, 5).map((i) => `<li>${esc(i.q)}</li>`).join('')}${pend.length > 5 ? `<li class="mais">e mais ${pend.length - 5}</li>` : ''}</ul>
+      <p class="ae-dica">Não deu para fazer? Volte e toque em <b>Falta?</b> no item para avisar o motivo.</p>
+      <button class="ae-voltar" id="cn">Voltar e marcar</button><button class="ae-enviar" id="conf">Enviar mesmo assim</button></div>`
       : `<h3>Tudo certo!</h3><p>${all.length + hl.length} tarefas marcadas${Object.keys(s.miss).length ? ', ' + Object.keys(s.miss).length + ' com falta' : ''}.</p><div class="row"><button id="cn">Voltar</button><button class="pri" id="conf">Enviar</button></div>`);
   }
   else if (b.id === 'conf') { if (acao({ tipo: 'enviar', pessoa: cur, turno: tab })) { close(); list(); scrollTo({ top: 0, behavior: 'smooth' }); } }

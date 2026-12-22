@@ -598,3 +598,24 @@ header{position:sticky!important;top:0}
 }
 /* barra pequena dentro do checklist continua compacta */
 .quick.sm .qc{min-height:0;justify-content:flex-start}.quick.sm .qc .qi,.quick.sm .qc small{display:none}.quick.sm .qc b{font-size:18px;margin:0}
+
+/* ===== Aviso firme antes de enviar com tarefas em branco ===== */
+.avisoEnv{text-align:center;padding-top:4px}
+.avisoEnv .ae-ic{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:28px;color:#05060c;background:#ffc53d;box-shadow:0 0 0 6px rgba(255,197,61,.15),0 0 24px rgba(255,197,61,.45)}
+.avisoEnv.grave .ae-ic{background:#ff3b5c;color:#fff;box-shadow:0 0 0 6px rgba(255,59,92,.15),0 0 24px rgba(255,59,92,.5)}
+.avisoEnv h3{font-size:21px;line-height:1.25;margin:0 0 6px}
+.avisoEnv p{margin:6px 0;color:#c9cbe0!important}
+.avisoEnv p b{color:#fff}
+.avisoEnv .ae-pc{margin:14px 0 10px;text-align:left}
+.avisoEnv .ae-bar{height:8px;border-radius:9px;background:#1c2033;overflow:hidden}
+.avisoEnv .ae-bar i{display:block;height:100%;border-radius:9px;background:#ffc53d;box-shadow:0 0 10px #ffc53d}
+.avisoEnv.grave .ae-bar i{background:#ff3b5c}
+.avisoEnv .ae-pc span{display:block;margin-top:6px;font-size:13px;color:#9aa0b8}
+.avisoEnv .ae-pc span b{color:#f4f4f8}
+.avisoEnv .ae-lista{list-style:none;margin:8px 0;padding:0;text-align:left;max-height:150px;overflow:auto}
+.avisoEnv .ae-lista li{font-size:14px;padding:8px 10px 8px 28px;position:relative;border-bottom:1px solid #1c2033;color:#d7d9ea}
+.avisoEnv .ae-lista li::before{content:"";position:absolute;left:8px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;border:2px solid #3a3f5c}
+.avisoEnv .ae-lista li.mais{color:#9aa0b8;font-style:italic}.avisoEnv .ae-lista li.mais::before{display:none}
+.avisoEnv .ae-dica{font-size:13px;color:#9aa0b8!important}
+.avisoEnv .ae-voltar{display:block;width:100%;margin-top:14px;min-height:54px;border-radius:999px;background:#f4f4f8;color:#05060c;font-weight:800;font-size:17px}
+.avisoEnv .ae-enviar{display:block;width:100%;margin-top:8px;min-height:46px;border-radius:999px;background:transparent;color:#ff6b81;font-weight:600;font-size:15px;border:1px solid rgba(255,59,92,.35)}
