@@ -650,3 +650,12 @@ header{position:sticky!important;top:0}
 .treme{animation:treme .35s}
 @keyframes treme{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 .rowp .ppz{padding:6px 10px;font-size:13px;min-height:0}
+
+/* ===== Dono visualizando a tela de alguém (só leitura) ===== */
+.verComo{display:flex;flex-direction:column;gap:2px;margin:6px 0 12px;padding:10px 14px;border-radius:14px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);color:#bae6fd}
+.verComo b{font-size:14px}.verComo span{font-size:12px;color:#7dd3fc}
+.verComo[hidden]{display:none}
+body:has(#verComo:not([hidden])) #list .tap,body:has(#verComo:not([hidden])) #list .fb,body:has(#verComo:not([hidden])) #list .rbtn{cursor:default}
+body:has(#verComo:not([hidden])) #list .fb:not(:has(*)){opacity:.55}
+.send.ver{display:none!important}
+.saved{width:max-content;max-width:calc(100vw - 40px);line-height:1.35}
