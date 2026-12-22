@@ -550,3 +550,51 @@ header{position:sticky!important;top:0}
 .saved{position:fixed!important}
 #folha .fsh{position:absolute!important}
 .person .st .dot.ok{background:#22e58a}.person .st .dot.mid{background:#ffc53d}
+
+/* ===== Equipe: anel no avatar, cascata, pulso do turno atual, selo de dia completo ===== */
+.avr{position:relative;width:62px;height:62px;flex:none;display:grid;place-items:center}
+.avr svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.avr .tr{fill:none;stroke:#1c2033;stroke-width:3.5}
+.avr .ar{fill:none;stroke:var(--cor);stroke-width:3.5;stroke-linecap:round;stroke-dashoffset:var(--off);filter:drop-shadow(0 0 4px var(--cor));transition:stroke-dashoffset .9s var(--suave,ease)}
+.avr .av{width:48px;height:48px;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.35)}
+.avr .ck{position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;border-radius:50%;background:#22e58a;color:#05060c;font-style:normal;font-weight:900;font-size:13px;display:grid;place-items:center;border:2px solid #0e1019;box-shadow:0 0 10px #22e58a99}
+.person .dia-ok{font-style:normal;color:#22e58a;font-weight:600}
+.person{gap:12px;transition:transform .45s var(--mola,ease),border-color .2s}
+.person:active{transform:scale(.97)}
+.person:active .avr{transform:scale(1.06);transition:transform .4s var(--mola,ease)}
+@media (prefers-reduced-motion:no-preference){
+  .cascata{animation:cascata .5s var(--suave,ease) both;animation-delay:calc(var(--i,0) * 60ms + 80ms)}
+  @keyframes cascata{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .avr .ar{animation:enche 1s var(--suave,ease) both;animation-delay:calc(var(--i,0) * 60ms + 200ms)}
+  @keyframes enche{from{stroke-dashoffset:200}to{stroke-dashoffset:var(--off)}}
+  .avr .ck{animation:pop .5s var(--mola,ease) both;animation-delay:.5s}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+  .dot.pulsa{animation:respira 2.2s ease-in-out infinite}
+  @keyframes respira{0%,100%{box-shadow:0 0 0 0 rgba(255,197,61,.55)}50%{box-shadow:0 0 0 6px rgba(255,197,61,0)}}
+}
+.dot.pulsa:not(.mid){background:#3a3f5c}
+
+/* ===== Cartões de Pendências e Diário com destaque ===== */
+.quick .qc{position:relative;overflow:hidden;min-height:112px;gap:2px;justify-content:flex-end;padding:14px 16px;border:1px solid #1c2033;transition:transform .45s var(--mola,ease),border-color .3s}
+.quick .qc b{font-size:34px;font-weight:800;color:#f4f4f8!important;margin-top:auto}
+.quick .qc span{font-size:14px;font-weight:600;opacity:1;color:#d7d9ea}
+.quick .qc small{font-size:12px;color:#9aa0b8;font-weight:500}
+.quick .qc .qi{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-style:normal;background:#ffffff0a;color:#9aa0b8;transition:all .3s}
+.quick .qc .qi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* com pendência: âmbar */
+.quick .qp.tem{border-color:#ffc53d55;background:radial-gradient(120% 90% at 100% 0%,rgba(255,197,61,.16),transparent 60%),#0e1019!important}
+.quick .qp.tem b{color:#ffc53d!important;text-shadow:0 0 18px rgba(255,197,61,.35)}
+.quick .qp.tem .qi{background:rgba(255,197,61,.16);color:#ffc53d}
+.quick .qp .qi em{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#ff3b5c;box-shadow:0 0 0 2px #0e1019}
+/* com recado no diário: lilás */
+.quick .qd.tem{border-color:#a78bfa55;background:radial-gradient(120% 90% at 100% 0%,rgba(167,139,250,.16),transparent 60%),#0e1019!important}
+.quick .qd.tem b{color:#c4b5fd!important;text-shadow:0 0 18px rgba(167,139,250,.35)}
+.quick .qd.tem .qi{background:rgba(167,139,250,.16);color:#c4b5fd}
+.quick .qc:active{transform:scale(.96)}
+@media (prefers-reduced-motion:no-preference){
+  .quick .qp.tem .qi em{animation:respira2 2s ease-in-out infinite}
+  @keyframes respira2{0%,100%{box-shadow:0 0 0 2px #0e1019,0 0 0 2px rgba(255,59,92,.5)}50%{box-shadow:0 0 0 2px #0e1019,0 0 0 7px rgba(255,59,92,0)}}
+  .quick .qc{animation:cascata .5s var(--suave,ease) both}.quick .qc+.qc{animation-delay:60ms}
+}
+/* barra pequena dentro do checklist continua compacta */
+.quick.sm .qc{min-height:0;justify-content:flex-start}.quick.sm .qc .qi,.quick.sm .qc small{display:none}.quick.sm .qc b{font-size:18px;margin:0}
