@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222g'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222h'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +54,9 @@ function toast(msg, erro) { const t = $('#toast'); t.textContent = msg || 'Salvo
 // ---------- Fila de ações (funciona sem internet) ----------
 const chaveFila = 'salao-fila-' + LOJA;
 let fila = ld(chaveFila, []), enviando = false;
+let VER = false; // dono olhando a tela de alguém: só leitura
 function acao(op) {
+  if (VER) { toast('Modo só de ver: você não marca no nome de ' + cur + '.', true); return false; }
   const ts = Date.now();
   const erro = aplicar(C, S, op, DIA, ts);
   if (erro) { toast(erro, true); return false; }
@@ -246,6 +248,8 @@ function list() {
   const p = P(cur); if (!p) { cur = null; go('equipe'); return; }
   const r = role(cur); if (!r) { askRole(); return; }
   const s = st(cur, tab), F = FN(r);
+  $('#verComo').hidden = !VER; if (VER) $('#verComo').innerHTML = `<b>Visualizando como ${esc(p.n)}</b><span>Só leitura · o que ela marcou, a hora e os avisos de falta</span>`;
+  $('#sendBar').classList.toggle('ver', VER);
   $('#who').innerHTML = `${av(p)}<div><h2>${esc(p.n)}</h2><span>${esc(r)}${p.f === FOLG ? ' · <button class="lnk" id="troca">trocar função</button>' : ''}</span></div>`;
   $('#pendBar').innerHTML = quick();
   $('#minha').innerHTML = minhaSemana(cur);
@@ -294,7 +298,8 @@ const vibra = (n) => { if (navigator.vibrate) navigator.vibrate(n); };
 // ---------- Toques ----------
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return; const Dd = b.dataset;
-  if (Dd.p) { const nm = Dd.p; comPPin(nm, () => { cur = nm; const h = hora(); tab = h < 17 ? 'abertura' : h < 22 ? 'turno' : 'fechamento'; if (!role(cur)) askRole(); else go('lista'); }); }
+  if (Dd.p && D) { const nm = Dd.p; VER = true; cur = nm; const h = hora(); tab = h < 17 ? 'abertura' : h < 22 ? 'turno' : 'fechamento'; if (!role(cur)) { VER = false; cur = null; toast(nm + ' ainda não escolheu a função de hoje.', true); } else go('lista'); }
+  else if (Dd.p) { const nm = Dd.p; VER = false; comPPin(nm, () => { cur = nm; const h = hora(); tab = h < 17 ? 'abertura' : h < 22 ? 'turno' : 'fechamento'; if (!role(cur)) askRole(); else go('lista'); }); }
   else if (b.id === 'troca') askRole();
   else if (Dd.r) { if (acao({ tipo: 'role', pessoa: cur, funcao: Dd.r })) { close(); go('lista'); } }
   else if (Dd.t && !b.closest('#vAjustes')) { tab = Dd.t; list(); }
@@ -313,7 +318,7 @@ document.addEventListener('click', async (e) => {
   else if (b.id === 'clr') { if (acao({ tipo: 'falta', pessoa: cur, turno: tab, item: $('#dlgIn').dataset.item, motivo: null })) { close(); list(); } }
   else if (b.id === 'cn') close();
   else if (b.id === 'ronda') { if (acao({ tipo: 'ronda', pessoa: cur })) { vibra(20); list(); } }
-  else if (b.id === 'back') { cur = null; go(''); }
+  else if (b.id === 'back') { cur = null; VER = false; go(''); }
   else if (b.id === 'sendBtn') {
     const s = st(cur, tab), all = items(cur, tab), hl = helps(cur, tab);
     const pend = [...hl.filter((x) => (AJ()[x.id] || {}).por !== cur).map((x) => ({ q: 'Ajudar: ' + x.q })), ...all.filter((i) => !s.done[i.id] && !s.miss[i.id])];
@@ -934,6 +939,7 @@ function go(v) {
   const r = v === 'lista' ? 'equipe' : (v !== undefined ? v : location.hash.slice(1)) || 'equipe';
   if (v !== undefined && v !== 'lista') { const alvo = '#' + (v || 'equipe'); if (location.hash !== alvo) { history.replaceState(null, '', alvo); } }
   const lista = v === 'lista' || (r === 'equipe' && cur && !$('#vList').hidden && v === undefined);
+  if (!lista) VER = false;
   $('#vHome').hidden = !(r === 'equipe' && !lista); $('#vList').hidden = !lista; $('#sendBar').hidden = !lista;
   $('#vPainel').hidden = r !== 'painel' || lista; $('#vAjustes').hidden = r !== 'ajustes' || lista; $('#vPend').hidden = r !== 'pendencias' || lista; $('#vDiario').hidden = r !== 'diario' || lista;
   $('#lojaBtn').classList.toggle('dono', !!D);
