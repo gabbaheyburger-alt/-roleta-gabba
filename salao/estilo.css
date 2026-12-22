@@ -659,3 +659,12 @@ body:has(#verComo:not([hidden])) #list .tap,body:has(#verComo:not([hidden])) #li
 body:has(#verComo:not([hidden])) #list .fb:not(:has(*)){opacity:.55}
 .send.ver{display:none!important}
 .saved{width:max-content;max-width:calc(100vw - 40px);line-height:1.35}
+/* folha: cabeçalho fixo com alça e X grandes (o X não fica mais por baixo da área que rola) */
+#folha .fcab{position:relative;z-index:6;display:flex;align-items:center;justify-content:center;height:52px;flex:none;touch-action:none}
+#folha .fpega{position:absolute;inset:0;width:100%;background:none;border:0;display:grid;place-items:center;padding:0}
+#folha .fpega i{display:block;width:44px;height:5px;border-radius:9px;background:#ffffff40}
+#folha .fx{position:absolute!important;top:6px!important;right:10px!important;z-index:7;width:44px!important;height:44px!important;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12)!important;color:#f4f4f8!important;font-size:0!important}
+#folha .fx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#folha .fin{position:relative;z-index:1;padding-top:0!important}
+#folha h3{margin-top:0!important}
+#folha .fpega{height:auto!important;margin:0!important;background:none!important;border-radius:0!important}

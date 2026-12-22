@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222i'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222j'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -547,10 +547,17 @@ const TNOME = { abertura: 'Abertura', fechamento: 'Fechamento' };
 function folha(chave) {
   const x = EXPL[chave]; if (!x) return;
   let s = $('#folha');
-  if (!s) { s = document.createElement('div'); s.id = 'folha'; s.innerHTML = '<button class="fbk" data-xs="1" aria-label="Fechar" tabindex="-1"></button><div class="fsh" role="dialog" aria-modal="true"><i class="fpega"></i><button class="fx" data-xs="1" aria-label="Fechar">×</button><div class="fin"></div></div>'; document.body.appendChild(s); }
+  if (!s) { s = document.createElement('div'); s.id = 'folha'; s.innerHTML = '<button class="fbk" data-xs="1" aria-label="Fechar" tabindex="-1"></button><div class="fsh" role="dialog" aria-modal="true"><div class="fcab"><button class="fpega" data-xs="1" aria-label="Fechar" tabindex="-1"><i></i></button><button class="fx" data-xs="1" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="fin"></div></div>'; document.body.appendChild(s); arrastarFolha(s); }
   s.querySelector('.fin').innerHTML = `<h3>${x.t}</h3>${x.h}`;
   s.hidden = false; s.classList.remove('on'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('on')));
   s.querySelector('.fin').scrollTop = 0;
+}
+// puxar a folha para baixo também fecha
+function arrastarFolha(s) {
+  const sh = s.querySelector('.fsh'), cab = s.querySelector('.fcab'); let y0 = null, dy = 0;
+  cab.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; dy = 0; sh.style.transition = 'none'; }, { passive: true });
+  cab.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  cab.addEventListener('touchend', () => { sh.style.transition = ''; sh.style.transform = ''; if (dy > 70) fecharFolha(); y0 = null; });
 }
 function fecharFolha() { const s = $('#folha'); if (!s || s.hidden) return; s.classList.remove('on'); setTimeout(() => { s.hidden = true; }, MOVE ? 260 : 0); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
