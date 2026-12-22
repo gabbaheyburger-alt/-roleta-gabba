@@ -619,3 +619,34 @@ header{position:sticky!important;top:0}
 .avisoEnv .ae-dica{font-size:13px;color:#9aa0b8!important}
 .avisoEnv .ae-voltar{display:block;width:100%;margin-top:14px;min-height:54px;border-radius:999px;background:#f4f4f8;color:#05060c;font-weight:800;font-size:17px}
 .avisoEnv .ae-enviar{display:block;width:100%;margin-top:8px;min-height:46px;border-radius:999px;background:transparent;color:#ff6b81;font-weight:600;font-size:15px;border:1px solid rgba(255,59,92,.35)}
+
+/* ===== Minha semana (tela da pessoa) ===== */
+.ms{background:radial-gradient(120% 100% at 0% 0%,rgba(34,229,138,.08),transparent 55%),#0e1019;border:1px solid #1c2033;border-radius:20px;padding:14px 16px;margin:0 0 14px}
+.ms-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ms-nota small:first-child{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa0b8}
+.ms-nota b{display:block;font-size:40px;line-height:1.05;margin-top:2px;font-family:'JetBrains Mono',monospace}
+.ms-nota b.ok{color:#22e58a;text-shadow:0 0 18px rgba(34,229,138,.35)}.ms-nota b.lo{color:#ffc53d}.ms-nota b.bad{color:#ff3b5c}
+.ms-sub{display:block;font-size:12px;color:#9aa0b8;margin-top:2px}.ms-sub.up{color:#22e58a}.ms-sub.down{color:#ff6b81}
+.ms-seq{display:flex;align-items:center;gap:8px;background:#05060c;border:1px solid #1c2033;border-radius:16px;padding:10px 12px;opacity:.6}
+.ms-seq.on{opacity:1;border-color:rgba(255,140,60,.4);background:radial-gradient(100% 100% at 30% 30%,rgba(255,120,40,.18),transparent 70%),#05060c}
+.ms-seq b{font-size:26px;color:#fff}
+.ms-seq small{font-size:11px;line-height:1.25;color:#9aa0b8}
+.ms-fogo{font-size:22px;filter:grayscale(1)}.ms-seq.on .ms-fogo{filter:none}
+.ms-bol{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.ms-bol i{height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;color:#05060c}
+.ms-bol i.ok{background:#22e58a}.ms-bol i.lo{background:#ffc53d}.ms-bol i.bad{background:#ff3b5c;color:#fff}.ms-bol i.nd{background:#1c2033;color:#9aa0b8}
+.ms-bol i.hj{outline:2px solid #f4f4f8;outline-offset:2px}
+.ms-frase{margin:10px 0 0;font-size:13px;color:#c9cbe0}
+@media (prefers-reduced-motion:no-preference){.ms-seq.on .ms-fogo{display:inline-block;animation:chama 2.4s ease-in-out infinite;transform-origin:50% 90%}@keyframes chama{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.08) rotate(-3deg)}}}
+
+/* ===== PIN de cada pessoa ===== */
+.ppd{text-align:center}
+.ppd .pinbig{display:block;width:100%;max-width:220px;margin:12px auto 0;text-align:center;font:700 30px 'JetBrains Mono',monospace;letter-spacing:.5em;padding:12px 0 12px .5em;border-radius:16px;border:1px solid #2a3050;background:#05060c!important;color:#f4f4f8}
+.ppd .pinbig::placeholder{font:500 16px Inter,sans-serif;letter-spacing:0;color:#5a6080}
+.ppd .lembrar{display:inline-flex;align-items:center;gap:8px;margin:14px 0 0;font-size:14px;color:#c9cbe0;font-weight:500}
+.ppd .lembrar input{width:20px;height:20px;accent-color:#22e58a}
+.ppd .erro{min-height:20px;margin:8px 0 0;color:#ff6b81!important;font-size:14px}
+.ppd .ppesq{font-size:12px;color:#9aa0b8!important}
+.treme{animation:treme .35s}
+@keyframes treme{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.rowp .ppz{padding:6px 10px;font-size:13px;min-height:0}

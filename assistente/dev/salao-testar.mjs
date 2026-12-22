@@ -147,6 +147,32 @@ await teste('esqueci o PIN: código errado é recusado e o PIN continua', async 
   verdade(r.erro && /errado/.test(r.erro), 'aceitou código errado');
   verdade(!(await chamar('dono', { loja: 'gabba', pin: '4321' })).erro, 'PIN antigo parou de funcionar');
 });
+await teste('minha semana: nota, comparação e sequência no prazo', async () => {
+  const { semanaDaPessoa } = await import('../salao-regras.js');
+  const snap = (pc, atraso = 0) => ({ snap: { f: 'Recepção', tot: 10, feitas: pc / 10, pc, faltas: [], nao: [], prazo: '17:00', atraso }, sent: '16:50', done: {}, miss: {} });
+  const dia = (d, pc, atraso) => ({ d, S: pc == null ? {} : { p: { Ana: { abertura: snap(pc, atraso), fechamento: snap(pc) } } } });
+  const D = ['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06','2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'];
+  const dias = D.map((d, i) => dia(d, i < 7 ? 70 : i === 9 ? null : 90, i === 8 ? 10 : 0));
+  const m = semanaDaPessoa(dias, 'Ana');
+  igual(m.notaAnt, 7); igual(m.nota, 8.6); // 90% → 9,0 − 0,4 (1 atraso)
+  igual(m.seq, 4); // 14, 13, 12, 11 no prazo; 10 folga; 9 atrasou
+  igual(m.dias.length, 7);
+});
+await teste('PIN da pessoa: cria, confere e protege as marcações', async () => {
+  const e = await chamar('estado', { loja: 'gabba' }); const nome = e.config.pessoas[0].n;
+  const t = e.config.tarefas.find((x) => x.turno === 'abertura');
+  const op = { tipo: 'marcar', pessoa: nome, turno: 'abertura', item: t.id, feito: true };
+  verdade(!(await chamar('acao', { loja: 'gabba', op })).erro, 'sem PIN criado deveria passar');
+  verdade(!(await chamar('ppin', { loja: 'gabba', pessoa: nome, op: 'criar', novo: '2580' })).erro, 'não criou');
+  verdade((await chamar('ppin', { loja: 'gabba', pessoa: nome, op: 'criar', novo: '1111' })).erro, 'criou duas vezes');
+  igual((await chamar('estado', { loja: 'gabba' })).ppins.includes(nome), true);
+  verdade((await chamar('acao', { loja: 'gabba', op })).ppin, 'marcou sem PIN');
+  verdade((await chamar('acao', { loja: 'gabba', op, ppin: '0000' })).ppin, 'marcou com PIN errado');
+  verdade(!(await chamar('acao', { loja: 'gabba', op, ppin: '2580' })).erro, 'PIN certo recusado');
+  verdade(!(await chamar('ppin', { loja: 'gabba', pessoa: nome, op: 'conferir', ppin: '2580' })).erro, 'conferir falhou');
+  await chamar('dono-ppin-zerar', { loja: 'gabba', pin: '4321', nome });
+  igual((await chamar('estado', { loja: 'gabba' })).ppins.includes(nome), false);
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
