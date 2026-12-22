@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222h'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222i'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -944,7 +944,7 @@ function go(v) {
   $('#vPainel').hidden = r !== 'painel' || lista; $('#vAjustes').hidden = r !== 'ajustes' || lista; $('#vPend').hidden = r !== 'pendencias' || lista; $('#vDiario').hidden = r !== 'diario' || lista;
   $('#lojaBtn').classList.toggle('dono', !!D);
   $('#nEq').className = r === 'equipe' || r === 'pendencias' || r === 'diario' || lista ? 'on' : ''; $('#nPa').className = r === 'painel' && !lista ? 'on' : ''; $('#nAj').className = r === 'ajustes' && !lista ? 'on' : '';
-  const nv = $('#nav'); nv.style.setProperty('--i', r === 'painel' && !lista ? 1 : r === 'ajustes' && !lista ? 2 : 0); nv.classList.toggle('some', lista); // barra some dentro do checklist (o botão Enviar fica no lugar)
+  const nv = $('#nav'); nv.style.setProperty('--i', r === 'painel' && !lista ? 1 : r === 'ajustes' && !lista ? 2 : 0); nv.classList.toggle('some', lista && !VER); // barra some dentro do checklist (o botão Enviar fica no lugar)
   if ((r === 'painel' || r === 'ajustes') && !D) sondarPin();
   if (lista) list(); else if (r === 'painel') painel(); else if (r === 'ajustes') ajustes(); else if (r === 'pendencias') pendencias(); else if (r === 'diario') diario(); else home();
   if (v !== undefined) scrollTo(0, 0);
