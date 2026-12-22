@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>QR code do Checklist Salão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<style>
+/* Página para imprimir: um cartão por loja com o QR code do checklist. Imprima e cole no balcão. */
+:root{--bg:#f4f2ea;--ink:#111;--mut:#6b675e;--red:#c8102e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.w{max-width:900px;margin:0 auto;padding:24px 16px 40px}
+h1{margin:0;font-size:28px;font-weight:800}.dica{color:var(--mut);margin:6px 0 18px}
+button{font:inherit;font-weight:700;background:#111;color:#f5f2dc;border:0;border-radius:12px;padding:12px 18px;min-height:44px;cursor:pointer}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:18px}
+.card{background:#fff;border:1px solid #e3e0d6;border-radius:20px;padding:22px;text-align:center;break-inside:avoid}
+.logo{width:44px;height:44px;border-radius:11px;background:var(--red);color:#fff;font-weight:800;font-size:22px;display:grid;place-items:center;margin:0 auto 8px}
+.card h2{margin:0;font-size:20px}.card p{margin:4px 0 14px;color:var(--mut)}
+.qr{display:flex;justify-content:center;margin:6px 0 12px}.qr img,.qr canvas{width:220px!important;height:220px!important}
+.link{font-size:12px;color:var(--mut);word-break:break-all}
+.foot{text-align:center;color:var(--mut);font-size:12px;margin-top:18px}
+@media print{body{background:#fff}.nao-imprimir{display:none}.card{border:2px solid #111}}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="nao-imprimir">
+    <h1>QR code do Checklist Salão</h1>
+    <p class="dica">Um cartão para cada loja. A equipe aponta a câmera do celular e abre o checklist da própria loja. Toque em Imprimir e cole no balcão.</p>
+    <button onclick="print()">Imprimir</button>
+  </div>
+  <div class="cards" id="cards"></div>
+  <p class="foot">Mettra Checklist</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// Lojas do Grupo Gabba. Para imprimir só uma: qr.html?loja=gabba
+var LOJAS = [['gabba', 'Gabba Hey Burger'], ['uau', 'Uau! Pastelaria'], ['feijuca', 'Feijuca do Gabba']];
+var so = new URLSearchParams(location.search).get('loja');
+var base = location.origin + location.pathname.replace(/qr\.html$/, '');
+var html = '';
+LOJAS.filter(function (l) { return !so || l[0] === so; }).forEach(function (l) {
+  var link = base + '?loja=' + l[0];
+  html += '<div class="card"><div class="logo">' + l[1][0] + '</div><h2>' + l[1] + '</h2><p>Checklist do salão</p><div class="qr" data-link="' + link + '"></div><div class="link">' + link + '</div></div>';
+});
+document.getElementById('cards').innerHTML = html;
+document.querySelectorAll('.qr').forEach(function (el) {
+  if (window.QRCode) new QRCode(el, { text: el.dataset.link, width: 440, height: 440, correctLevel: QRCode.CorrectLevel.M });
+  else el.textContent = 'Sem internet para gerar o QR. Use o link abaixo.';
+});
+</script>
+</body>
+</html>
