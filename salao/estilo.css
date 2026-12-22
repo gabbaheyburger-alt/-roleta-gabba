@@ -549,3 +549,4 @@ button:active,.btn2:active{transform:scale(.96);transition-duration:.08s}
 header{position:sticky!important;top:0}
 .saved{position:fixed!important}
 #folha .fsh{position:absolute!important}
+.person .st .dot.ok{background:#22e58a}.person .st .dot.mid{background:#ffc53d}
