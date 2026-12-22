@@ -8,7 +8,10 @@
 
 export const FOLG = 'Folguista';
 export const TURNOS = [['abertura', 'Abertura'], ['turno', 'Durante'], ['fechamento', 'Fechamento']];
-export const MOTIVOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado', 'Não deu tempo'];
+export const MOTIVOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado', 'Não deu tempo', 'Outro'];
+// Causa de fora: a falta sai da conta da nota. "Não deu tempo" e "Outro" contam como não feito.
+export const MOTIVOS_JUSTOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado'];
+export const faltaJusta = (m) => MOTIVOS_JUSTOS.includes(String(m || '').split(' · ')[0]);
 export const TIPOS_P = ['Crédito de cliente', 'Item faltou', 'Aguardando estoque', 'Outro'];
 export const MOTIVOS_ESTOQUE = ['Acabou no estoque', 'Pedido, aguardando']; // viram pendência até chegar
 export const COMO_BAIXA = ['Cliente voltou e recebeu', 'Devolvido em dinheiro/Pix', 'Cliente desistiu', 'Chegou do estoque', 'Outro'];
@@ -125,6 +128,7 @@ export function aplicar(C, S, op, dia, ts) {
       if (!op.motivo) { delete s.miss[op.item]; return ''; }
       const m = MOTIVOS.includes(op.motivo) ? op.motivo : 'Falta';
       const o = limpa(op.obs, 200);
+      if (m === 'Outro' && !o) return 'Em "Outro", escreva a justificativa.';
       delete s.done[op.item]; if (s.obs) delete s.obs[op.item]; s.miss[op.item] = o ? m + ' · ' + o : m; return '';
     }
     case 'ronda': {
@@ -158,7 +162,7 @@ export function aplicar(C, S, op, dia, ts) {
       const minutos = minutosNoDia(ts, dia);
       s.sent = h;
       const avisos = lista.filter((x) => s.done[x.id] && (s.obs || {})[x.id]).map((x) => ({ q: x.q, o: s.obs[x.id] }));
-      const conta = tot - faltas.length; // falta avisada com motivo sai da conta da nota
+      const conta = tot - faltas.filter((x) => faltaJusta(x.m)).length; // falta com causa de fora sai da conta da nota
       s.snap = { f: funcao, tot, feitas, pc: conta > 0 ? Math.round(feitas / conta * 100) : 100, faltas, nao, avisos, prazo, atraso: prazo ? Math.max(0, minutos - minPrazo(prazo)) : 0 };
       return '';
     }
@@ -168,8 +172,8 @@ export function aplicar(C, S, op, dia, ts) {
 
 // ---------- Contas do painel (nota da semana) ----------
 // Um "turno trabalhado" = dia em que a pessoa enviou abertura ou fechamento.
-// Conta da nota: tarefas feitas ÷ (total − faltas avisadas com motivo). Só o "esqueceu" baixa.
-export const contaSnap = (x) => Math.max(0, x.tot - (x.faltas || []).length);
+// Conta da nota: tarefas feitas ÷ (total − faltas com causa de fora: estoque, pedido, quebrado).
+export const contaSnap = (x) => Math.max(0, x.tot - (x.faltas || []).filter((y) => faltaJusta(y.m)).length);
 export const pcSnap = (x) => { const c = contaSnap(x); return c > 0 ? Math.round(x.feitas / c * 100) : 100; };
 export function resumoDoDia(S, nome) {
   const P = (S.p || {})[nome] || {};

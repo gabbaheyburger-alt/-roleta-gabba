@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap } from '../assistente/salao-regras.js?v=20261222l'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261222m'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -201,7 +201,7 @@ function anelAv(p) {
   const f = role(p.n); let tot = 0, feitas = 0, enviados = 0, comTarefa = 0, mexeu = false, atual = -1;
   TURNOS.forEach(([t], i) => {
     const ids = tarefasDe(C, f, t, DOW).map((x) => x.id), s = st(p.n, t);
-    tot += ids.filter((id) => !s.miss[id]).length; feitas += ids.filter((id) => s.done[id]).length; // falta avisada sai da conta
+    tot += ids.filter((id) => !faltaJusta(s.miss[id])).length; feitas += ids.filter((id) => s.done[id]).length; // falta avisada sai da conta
     if (Object.keys(s.done).length + Object.keys(s.miss).length || s.sent) mexeu = true;
     if (ids.length) { comTarefa++; if (s.sent) enviados++; else if (atual < 0) atual = i; }
   });
@@ -313,13 +313,13 @@ document.addEventListener('click', async (e) => {
     <div class="modoAv" role="tablist"><button data-modo="fiz" class="${modo === 'fiz' ? 'on' : ''}">✓ Fiz, mas…</button><button data-modo="falta" class="${modo === 'falta' ? 'on' : ''}">Não deu para fazer</button></div>
     <div id="avFiz" ${modo === 'fiz' ? '' : 'hidden'}><p>A tarefa conta como <b>feita</b>. Justifique a ocorrência.</p><textarea id="obsF" placeholder="Justifique a ocorrência" maxlength="200">${esc(ob)}</textarea>
       <div class="row">${ob ? '<button id="clrF">Tirar aviso</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okF">Marcar feito com aviso</button></div></div>
-    <div id="avFalta" ${modo === 'falta' ? '' : 'hidden'}><p>Por que não deu para fazer? Com motivo, <b>não baixa a sua nota</b>.</p><div class="chips">${MOTIVOS.map((m) => `<button data-m="${m}" class="${sel === m ? 'on' : ''}">${m}</button>`).join('')}</div><textarea id="obs" placeholder="Observação (opcional)" maxlength="200"></textarea>
+    <div id="avFalta" ${modo === 'falta' ? '' : 'hidden'}><p>Por que não deu para fazer? <b>Estoque, pedido ou quebrado</b> não baixam a sua nota. <b>Não deu tempo</b> e <b>Outro</b> contam como não feito.</p><div class="chips">${MOTIVOS.map((m) => `<button data-m="${m}" class="${sel === m ? 'on' : ''}">${m}</button>`).join('')}</div><textarea id="obs" placeholder="Justificativa (obrigatória em Outro)" maxlength="200"></textarea>
       <div class="row">${s.miss[i] ? '<button id="clr">Tirar falta</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okm">Marcar falta</button></div></div>`);
     $('#dlgIn').dataset.item = i;
   }
   else if (Dd.m) { $('#dlgIn').querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); if (Dd.m === 'Desabafo') $('#dlgIn').querySelectorAll('[data-pa]').forEach((x) => x.classList.toggle('on', x.dataset.pa === 'dono')); }
   else if (Dd.pa) { $('#dlgIn').querySelectorAll('[data-pa]').forEach((x) => x.classList.toggle('on', x === b)); }
-  else if (b.id === 'okm') { const i = $('#dlgIn').dataset.item, on = $('#dlgIn .chips .on'); if (acao({ tipo: 'falta', pessoa: cur, turno: tab, item: i, motivo: on ? on.dataset.m : 'Falta', obs: $('#obs').value.trim() })) { close(); list(); } }
+  else if (b.id === 'okm') { const i = $('#dlgIn').dataset.item, on = $('#dlgIn .chips .on'); if (on && on.dataset.m === 'Outro' && !$('#obs').value.trim()) { $('#obs').focus(); toast('Em "Outro", escreva a justificativa.', true); return; } if (acao({ tipo: 'falta', pessoa: cur, turno: tab, item: i, motivo: on ? on.dataset.m : 'Falta', obs: $('#obs').value.trim() })) { close(); list(); } }
   else if (Dd.modo) { $('#dlgIn').querySelectorAll('[data-modo]').forEach((x) => x.classList.toggle('on', x === b)); $('#avFiz').hidden = Dd.modo !== 'fiz'; $('#avFalta').hidden = Dd.modo !== 'falta'; }
   else if (b.id === 'okF') { const o = $('#obsF').value.trim(); if (!o) { $('#obsF').focus(); toast('Escreva o que você encontrou.', true); return; } if (acao({ tipo: 'marcar', pessoa: cur, turno: tab, item: $('#dlgIn').dataset.item, obs: o })) { close(); list(); } }
   else if (b.id === 'clrF') { if (acao({ tipo: 'marcar', pessoa: cur, turno: tab, item: $('#dlgIn').dataset.item })) { close(); list(); } }
@@ -608,7 +608,7 @@ function painel() {
           if (!sp.atraso) noPrazo++; else rAtr.push({ d: x.d, n, t, min: sp.atraso }), lAtr.push(`${diaTxt(x.d)} · ${TNOME[t]} ${s.sent} (prazo ${sp.prazo}, ${sp.atraso} min depois)`);
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo(sp.atraso ? 'lo' : 'ok', 'Enviado ' + s.sent)}</td></tr>`);
           lPont.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]} ${s.sent}</td><td>${sp.atraso ? selo('lo', sp.atraso + ' min atrasado') : selo('ok', 'No prazo ' + (sp.prazo || ''))}</td></tr>`);
-          celulas.push(`${sp.feitas}/${contaSnap(sp)}${(sp.faltas || []).length ? ` <small class="c-lo">+${sp.faltas.length} falta</small>` : ''}`);
+          { const fj = (sp.faltas || []).filter((y) => faltaJusta(y.m)).length; celulas.push(`${sp.feitas}/${contaSnap(sp)}${fj ? ` <small class="c-lo">+${fj} justificada</small>` : ''}`); }
         } else if (passouPrazo(x.d, t, f)) {
           esperados++; celulas.push('não enviou'); rNao.push({ d: x.d, n, t });
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('bad', 'Não enviado')}</td></tr>`);
@@ -627,7 +627,7 @@ function painel() {
       <div class="xc"><div><span>Média dos dias</span><b class="mono">${nt.avg}%</b></div><div><span>÷ 10</span><b class="mono">${num(nt.avg / 10, 1)}</b></div>
       <div><span>Atrasos (−0,4 cada)</span><b class="mono ${nt.atrasos ? 'c-bad' : ''}">${nt.atrasos ? '−' + num(nt.atrasos * 0.4, 1) : '0'}</b></div><div class="tot"><span>Nota</span><b class="mono ${corNota(nt.nota)}">${num(nt.nota, 1)}</b></div></div>
       ${lAtr.length ? `<p class="xp"><b>Atrasos:</b><br>${lAtr.map(esc).join('<br>')}</p>` : ''}
-      <p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Tarefa com <b>falta avisada</b> (com motivo) sai da conta; só o que ficou <b>sem marcar</b> baixa a nota. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
+      <p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Falta por <b>estoque, pedido ou quebrado</b> sai da conta. <b>Sem marcar</b>, <b>Não deu tempo</b> e <b>Outro</b> contam como não feito. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
       : `<p class="xp">Sem nota no período: ${esc(n)} não enviou abertura nem fechamento.</p>${lDias.length ? tabela(['Dia', 'Abertura', 'Fechamento', '% do dia'], lDias) : ''}` };
     return { n, p, nt, dd, ab: med(sn.abertura), fe: med(sn.fechamento), rd, rm, feitas, tot, trab: dd.filter((x) => x.ap).length };
   }).filter((x) => x.trab);
@@ -686,7 +686,7 @@ function painel() {
     EXPL['e:' + k] = { t: esc(q), h: `<div class="xc"><div><span>Esqueceu de marcar</span><b class="mono c-bad">${o.esq}</b></div><div><span>Avisou falta</span><b class="mono c-lo">${o.falta}</b></div></div>
       <p class="xp"><b>Esqueceu</b> = enviou o checklist com este item sem marcar nada (nem feito, nem falta).<br><b>Avisou falta</b> = tocou em “Falta?” e escolheu o motivo. Não é esquecimento: é um aviso de que não deu para fazer.</p>
       ${o.oc.slice().reverse().map((y) => `<div class="xoc ${y.tipo}"><div><b>${diaTxt(y.d)}</b> · ${TNOME[y.t]} · ${esc(y.n)}</div><small>${y.tipo === 'esq' ? `Enviou às ${esc(y.h)} sem marcar este item` : `Avisou falta: ${esc(y.mot)}`}</small></div>`).join('')}
-      <p class="xp mut">Só o <b>esqueceu</b> baixa a nota. A falta avisada sai da conta.</p>` };
+      <p class="xp mut">Baixa a nota: <b>esqueceu</b>, <b>Não deu tempo</b> e <b>Outro</b>. Não baixa: estoque, pedido e quebrado.</p>` };
   });
   // ---- avisos (feito, mas…) ----
   const avisosEq = diasP.slice().reverse().flatMap((d) => nomes.flatMap((n) => ['abertura', 'turno', 'fechamento'].flatMap((t) => {

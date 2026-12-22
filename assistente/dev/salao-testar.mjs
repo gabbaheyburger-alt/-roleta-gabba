@@ -200,6 +200,18 @@ await teste('falta por estoque vira pendência Aguardando estoque (sem repetir)'
   await chamar('pend-baixa', { loja: 'gabba', id: ps[0].id, como: 'Chegou do estoque', por: p0.n });
   igual((await chamar('estado', { loja: 'gabba' })).pend.filter((p) => p.item === t.id).length, 0);
 });
+await teste('Não deu tempo e Outro baixam a nota; Outro exige justificativa', async () => {
+  const { aplicar, resumoDoDia, novaConfig } = await import('../salao-regras.js');
+  const C = novaConfig(); if (!C.pessoas.length) C.pessoas.push({ n: 'Teste', f: C.funcoes[0].n, c: '#123' });
+  const n = C.pessoas[0].n, f = C.pessoas[0].f, dia = '2026-12-14', ts = Date.parse(dia + 'T19:00:00Z');
+  const lista = C.tarefas.filter((x) => x.f === f && x.turno === 'abertura' && !(x.dias && x.dias.length));
+  const S = {};
+  verdade(aplicar(C, S, { tipo: 'falta', pessoa: n, turno: 'abertura', item: lista[0].id, motivo: 'Outro' }, dia, ts), 'Outro sem justificativa passou');
+  aplicar(C, S, { tipo: 'falta', pessoa: n, turno: 'abertura', item: lista[0].id, motivo: 'Não deu tempo' }, dia, ts);
+  aplicar(C, S, { tipo: 'enviar', pessoa: n, turno: 'abertura' }, dia, ts);
+  const sp = S.p[n].abertura.snap;
+  igual(resumoDoDia(S, n).pc, Math.round(sp.feitas / sp.tot * 100)); // Não deu tempo continua na conta
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
