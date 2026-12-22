@@ -190,6 +190,16 @@ await teste('falta avisada não baixa a nota; feito com aviso conta como feito',
   igual(resumoDoDia(S, n).pc, Math.round(sp.feitas / (sp.tot - 1) * 100)); // a falta avisada saiu da conta
   verdade(resumoDoDia(S, n).pc > Math.round(sp.feitas / sp.tot * 100), 'falta ainda baixa a nota');
 });
+await teste('falta por estoque vira pendência Aguardando estoque (sem repetir)', async () => {
+  const e = await chamar('estado', { loja: 'gabba' }); const p0 = e.config.pessoas[0];
+  const t = e.config.tarefas.find((x) => x.turno === 'abertura' && x.f === p0.f);
+  const op = { tipo: 'falta', pessoa: p0.n, turno: 'abertura', item: t.id, motivo: 'Pedido, aguardando', obs: 'pedi às 15h' };
+  await chamar('acao', { loja: 'gabba', op }); await chamar('acao', { loja: 'gabba', op });
+  const ps = (await chamar('estado', { loja: 'gabba' })).pend.filter((p) => p.item === t.id);
+  igual(ps.length, 1); igual(ps[0].tipo, 'Aguardando estoque');
+  await chamar('pend-baixa', { loja: 'gabba', id: ps[0].id, como: 'Chegou do estoque', por: p0.n });
+  igual((await chamar('estado', { loja: 'gabba' })).pend.filter((p) => p.item === t.id).length, 0);
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });

@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap } from '../assistente/salao-regras.js?v=20261222k'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap } from '../assistente/salao-regras.js?v=20261222l'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -311,7 +311,7 @@ document.addEventListener('click', async (e) => {
     const i = Dd.f, s = st(cur, tab), sel = (s.miss[i] || '').split(' · ')[0], ob = (s.obs || {})[i] || '', modo = s.miss[i] ? 'falta' : 'fiz';
     dlg(`<h3>${esc(tq(i).q)}</h3>
     <div class="modoAv" role="tablist"><button data-modo="fiz" class="${modo === 'fiz' ? 'on' : ''}">✓ Fiz, mas…</button><button data-modo="falta" class="${modo === 'falta' ? 'on' : ''}">Não deu para fazer</button></div>
-    <div id="avFiz" ${modo === 'fiz' ? '' : 'hidden'}><p>A tarefa conta como <b>feita</b>. Escreva o que você encontrou nesta tarefa. O gestor vê no Painel.</p><textarea id="obsF" placeholder="O que você encontrou?" maxlength="200">${esc(ob)}</textarea>
+    <div id="avFiz" ${modo === 'fiz' ? '' : 'hidden'}><p>A tarefa conta como <b>feita</b>. Justifique a ocorrência.</p><textarea id="obsF" placeholder="Justifique a ocorrência" maxlength="200">${esc(ob)}</textarea>
       <div class="row">${ob ? '<button id="clrF">Tirar aviso</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okF">Marcar feito com aviso</button></div></div>
     <div id="avFalta" ${modo === 'falta' ? '' : 'hidden'}><p>Por que não deu para fazer? Com motivo, <b>não baixa a sua nota</b>.</p><div class="chips">${MOTIVOS.map((m) => `<button data-m="${m}" class="${sel === m ? 'on' : ''}">${m}</button>`).join('')}</div><textarea id="obs" placeholder="Observação (opcional)" maxlength="200"></textarea>
       <div class="row">${s.miss[i] ? '<button id="clr">Tirar falta</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okm">Marcar falta</button></div></div>`);
@@ -384,7 +384,7 @@ async function salvarNaRede(b, fn, ok) {
 // ---------- Pendências ----------
 function pendCard(p, dono) {
   const k = age(p), rest = VAL() - k;
-  return `<div class="pd"><div class="tp"><span class="tag ${p.tipo === 'Crédito de cliente' ? 'red' : 'blue'}">${esc(p.tipo)}</span><span class="meta">${dias(k)}</span></div>
+  return `<div class="pd"><div class="tp"><span class="tag ${p.tipo === 'Crédito de cliente' ? 'red' : p.tipo === 'Aguardando estoque' ? 'amb' : 'blue'}">${esc(p.tipo)}</span><span class="meta desde">pendente desde <small>${new Date(p.em).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Fortaleza' }).replace('.', '')}</small></span></div>
  <h3>${esc(p.cli || 'Sem nome')}</h3><p>${esc(p.oq)}</p><div class="meta">Registrado por ${esc(p.por || '—')}${p.tel ? ' · ' + esc(p.tel) : ''}${dono ? ' · fora da tela da equipe' : ' · sai da tela ' + (rest <= 1 ? 'amanhã' : 'em ' + rest + ' dias')}</div>
  <div class="acts"><button data-baixa="${p.id}">Dar baixa</button>${dono ? `<button class="sec2" data-renova="${p.id}">Renovar ${VAL()} dias</button>` : ''}${p.tel ? `<a class="sec2" href="https://wa.me/55${esc(p.tel.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>`;
 }
@@ -407,7 +407,7 @@ function novaP() {
 }
 function baixaDlg(id) {
   const p = [...PEND, ...(D ? D.pend : [])].find((x) => x.id === id); if (!p) return;
-  dlg(`<h3>Dar baixa</h3><p>${esc(p.cli)} · ${esc(p.oq)}</p><div class="chips">${COMO_BAIXA.map((t, i) => `<button data-m="${t}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
+  dlg(`<h3>Dar baixa</h3><p>${esc(p.cli)} · ${esc(p.oq)}</p><div class="chips">${COMO_BAIXA.map((t, i) => `<button data-m="${t}" class="${(p.tipo === 'Aguardando estoque' ? t === 'Chegou do estoque' : !i) ? 'on' : ''}">${t}</button>`).join('')}</div>
  <label>Observação (opcional)</label><input type="text" id="bobs" maxlength="200"><label>Quem está dando baixa</label>${D && location.hash === '#painel' ? '<p class="hint">Dono/gestor</p>' : quemSel('bpor')}
  <div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri" id="bSave">Confirmar baixa</button></div>`);
   $('#dlgIn').dataset.pid = id;

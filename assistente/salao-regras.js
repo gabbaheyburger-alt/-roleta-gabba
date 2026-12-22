@@ -9,8 +9,9 @@
 export const FOLG = 'Folguista';
 export const TURNOS = [['abertura', 'Abertura'], ['turno', 'Durante'], ['fechamento', 'Fechamento']];
 export const MOTIVOS = ['Acabou no estoque', 'Pedido, aguardando', 'Quebrado', 'Não deu tempo'];
-export const TIPOS_P = ['Crédito de cliente', 'Item faltou', 'Outro'];
-export const COMO_BAIXA = ['Cliente voltou e recebeu', 'Devolvido em dinheiro/Pix', 'Cliente desistiu', 'Outro'];
+export const TIPOS_P = ['Crédito de cliente', 'Item faltou', 'Aguardando estoque', 'Outro'];
+export const MOTIVOS_ESTOQUE = ['Acabou no estoque', 'Pedido, aguardando']; // viram pendência até chegar
+export const COMO_BAIXA = ['Cliente voltou e recebeu', 'Devolvido em dinheiro/Pix', 'Cliente desistiu', 'Chegou do estoque', 'Outro'];
 export const TIPOS_D = ['Intercorrência', 'Observação', 'Ajuda entre a equipe', 'Desabafo'];
 export const CORES = ['#c8102e', '#1d5fa8', '#7a3fb0', '#1f8a4c', '#c96a00', '#0f7c86', '#8a5a2b', '#d1366f'];
 export const RONDA_MIN = [0, 30, 60, 90, 120, 180];
