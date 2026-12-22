@@ -668,3 +668,13 @@ body:has(#verComo:not([hidden])) #list .fb:not(:has(*)){opacity:.55}
 #folha .fin{position:relative;z-index:1;padding-top:0!important}
 #folha h3{margin-top:0!important}
 #folha .fpega{height:auto!important;margin:0!important;background:none!important;border-radius:0!important}
+
+/* ===== Avisar: "Fiz, mas…" ou "Não deu para fazer" ===== */
+.modoAv{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:#05060c;border:1px solid #1c2033;margin:8px 0 6px}
+.modoAv button{min-height:40px;border-radius:999px;font-weight:600;font-size:14px;color:#9aa0b8;background:transparent}
+.modoAv button.on{background:#f4f4f8;color:#05060c}
+#avFiz textarea,#avFalta textarea{width:100%;font:16px Inter,sans-serif;border:1px solid #2a3050;border-radius:12px;padding:12px;min-height:80px;margin:6px 0 12px;color:#f4f4f8}
+#avFiz[hidden],#avFalta[hidden]{display:none}
+.item .obs{color:#ffc53d}
+.dash .xoc.aviso,.xoc.aviso{display:block;border-left:3px solid #ffc53d;background:#05060c;border-radius:0 12px 12px 0;padding:8px 12px;margin:8px 0;font-size:14px}
+.dash .xoc.aviso small{display:block;color:#d7d9ea;margin-top:2px}.dash .xoc.aviso small.quem{color:#9aa0b8;font-size:12px}

@@ -173,6 +173,23 @@ await teste('PIN da pessoa: cria, confere e protege as marcações', async () =>
   await chamar('dono-ppin-zerar', { loja: 'gabba', pin: '4321', nome });
   igual((await chamar('estado', { loja: 'gabba' })).ppins.includes(nome), false);
 });
+await teste('falta avisada não baixa a nota; feito com aviso conta como feito', async () => {
+  const { aplicar, resumoDoDia, novaConfig } = await import('../salao-regras.js');
+  const C = novaConfig(); const nome = C.pessoas.length ? C.pessoas[0].n : null;
+  if (!nome) { C.pessoas.push({ n: 'Teste', f: C.funcoes[0].n, c: '#123' }); }
+  const n = C.pessoas[0].n, f = C.pessoas[0].f, dia = '2026-12-14', ts = Date.parse(dia + 'T19:00:00Z');
+  const lista = C.tarefas.filter((x) => x.f === f && x.turno === 'abertura' && !(x.dias && x.dias.length));
+  verdade(lista.length >= 3, 'poucas tarefas');
+  const S = {};
+  lista.slice(1).forEach((x) => aplicar(C, S, { tipo: 'marcar', pessoa: n, turno: 'abertura', item: x.id }, dia, ts));
+  aplicar(C, S, { tipo: 'falta', pessoa: n, turno: 'abertura', item: lista[0].id, motivo: 'Acabou no estoque' }, dia, ts);
+  aplicar(C, S, { tipo: 'marcar', pessoa: n, turno: 'abertura', item: lista[1].id, obs: 'sem maracujá' }, dia, ts);
+  igual(aplicar(C, S, { tipo: 'enviar', pessoa: n, turno: 'abertura' }, dia, ts), '');
+  const sp = S.p[n].abertura.snap;
+  igual(sp.avisos.length, 1); igual(sp.faltas.length, 1);
+  igual(resumoDoDia(S, n).pc, Math.round(sp.feitas / (sp.tot - 1) * 100)); // a falta avisada saiu da conta
+  verdade(resumoDoDia(S, n).pc > Math.round(sp.feitas / sp.tot * 100), 'falta ainda baixa a nota');
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });

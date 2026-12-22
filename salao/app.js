@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana } from '../assistente/salao-regras.js?v=20261222j'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap } from '../assistente/salao-regras.js?v=20261222k'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -182,7 +182,7 @@ const FN = (f) => C.funcoes.find((x) => x.n === f);
 const items = (nm, t) => tarefasDe(C, role(nm), t, DOW);
 const helps = (nm, t) => ajudasDe(C, role(nm), t, DOW);
 const AJ = () => S.ajuda || {};
-const st = (p, t) => { const P0 = ((S.p || {})[p] || {})[t]; return P0 ? { done: P0.done || {}, miss: P0.miss || {}, sent: P0.sent } : { done: {}, miss: {} }; };
+const st = (p, t) => { const P0 = ((S.p || {})[p] || {})[t]; return P0 ? { done: P0.done || {}, miss: P0.miss || {}, obs: P0.obs || {}, sent: P0.sent } : { done: {}, miss: {} }; };
 const av = (p, cls = '') => `<span class="av ${cls}" style="background:${p.c}">${esc(p.n[0].toUpperCase())}</span>`;
 const VAL = () => C.validade || 7;
 const age = (p) => Math.floor((Date.now() - p.em) / 864e5);
@@ -201,7 +201,7 @@ function anelAv(p) {
   const f = role(p.n); let tot = 0, feitas = 0, enviados = 0, comTarefa = 0, mexeu = false, atual = -1;
   TURNOS.forEach(([t], i) => {
     const ids = tarefasDe(C, f, t, DOW).map((x) => x.id), s = st(p.n, t);
-    tot += ids.length; feitas += ids.filter((id) => s.done[id]).length;
+    tot += ids.filter((id) => !s.miss[id]).length; feitas += ids.filter((id) => s.done[id]).length; // falta avisada sai da conta
     if (Object.keys(s.done).length + Object.keys(s.miss).length || s.sent) mexeu = true;
     if (ids.length) { comTarefa++; if (s.sent) enviados++; else if (atual < 0) atual = i; }
   });
@@ -276,12 +276,12 @@ function list() {
     return `<div class="item help ${d ? 'done' : ''}"><button class="tap" data-h="${x.id}"><span class="chk"></span><span><span class="t">${esc(x.q)}</span><small>Ajudar ${esc(q)} (${esc(x.f)})${d ? ' · você ajudou às ' + a.h : ''}${d && a.conf === true ? ' · confirmado ✓' : d && a.conf === false ? ' · não confirmado' : ''}</small></span></button><button class="fb hb" data-h="${x.id}">${d ? 'Ajudei ✓' : 'Ajudei'}</button></div>`;
   }).join('');
   html += grupos(all).map(([g, its]) => `<div class="sec">${esc(g)}</div>` + its.map((i) => {
-    const d = s.done[i.id], m = s.miss[i.id], a = i.ajuda && AJ()[i.id];
+    const d = s.done[i.id], m = s.miss[i.id], ob = (s.obs || {})[i.id], a = i.ajuda && AJ()[i.id];
     const quemAjuda = i.ajuda ? (quemNaFuncao(C, S, i.ajuda).join(', ') || i.ajuda) : '';
     const cf = !i.ajuda ? '' : !a ? `<div class="conf">Com ajuda de ${esc(quemAjuda)} · aguardando marcar "Ajudei"</div>`
       : a.conf === undefined ? `<div class="conf ask"><span>${esc(a.por)} disse que ajudou às ${a.h}. Teve ajuda?</span><button data-cy="${i.id}">Sim, tive ajuda</button><button data-cno="${i.id}">Não</button></div>`
         : `<div class="conf ${a.conf ? 'yes' : 'no'}">${a.conf ? '✓ Ajuda de ' + esc(a.por) + ' confirmada' : '✗ Você disse que ' + esc(a.por) + ' não ajudou'} · <button class="lnk" data-cr="${i.id}">mudar</button></div>`;
-    return `<div class="item ${d ? 'done' : m ? 'miss' : ''}"><button class="tap" data-i="${i.id}"><span class="chk"></span><span><span class="t">${esc(i.q)}</span>${d ? `<small>Feito às ${d}</small>` : m ? `<small>Falta: ${esc(m)}</small>` : ''}</span></button><button class="fb" data-f="${i.id}">${m ? 'Falta' : 'Falta?'}</button>${cf}</div>`;
+    return `<div class="item ${d ? 'done' : m ? 'miss' : ''}"><button class="tap" data-i="${i.id}"><span class="chk"></span><span><span class="t">${esc(i.q)}</span>${d ? `<small>Feito às ${d}${ob ? ` · <span class="obs">${esc(ob)}</span>` : ''}</small>` : m ? `<small>Falta: ${esc(m)}</small>` : ''}</span></button><button class="fb" data-f="${i.id}">${m ? 'Falta' : ob ? 'Aviso' : 'Avisar'}</button>${cf}</div>`;
   }).join('')).join('');
   if (!tot && !html) html = '<p class="demo">Nenhuma tarefa neste turno.</p>';
   if (s.sent) html += `<p class="sent">✓ ${TURNOS.find((t) => t[0] === tab)[1]} enviada às ${s.sent}</p>`;
@@ -308,13 +308,21 @@ document.addEventListener('click', async (e) => {
   else if (Dd.cr) { if (acao({ tipo: 'conf', pessoa: cur, item: Dd.cr, valor: null })) list(); }
   else if (Dd.i) { const s = st(cur, tab); if (acao({ tipo: 'marcar', pessoa: cur, turno: tab, item: Dd.i, feito: !s.done[Dd.i] })) { vibra(12); list(); } }
   else if (Dd.f) {
-    const i = Dd.f, s = st(cur, tab), sel = (s.miss[i] || '').split(' · ')[0];
-    dlg(`<h3>${esc(tq(i).q)}</h3><p>O que está faltando ou deu errado?</p><div class="chips">${MOTIVOS.map((m) => `<button data-m="${m}" class="${sel === m ? 'on' : ''}">${m}</button>`).join('')}</div><textarea id="obs" placeholder="Observação (opcional)" maxlength="200"></textarea><div class="row">${s.miss[i] ? '<button id="clr">Tirar falta</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okm">Marcar falta</button></div>`);
+    const i = Dd.f, s = st(cur, tab), sel = (s.miss[i] || '').split(' · ')[0], ob = (s.obs || {})[i] || '', modo = s.miss[i] ? 'falta' : 'fiz';
+    dlg(`<h3>${esc(tq(i).q)}</h3>
+    <div class="modoAv" role="tablist"><button data-modo="fiz" class="${modo === 'fiz' ? 'on' : ''}">✓ Fiz, mas…</button><button data-modo="falta" class="${modo === 'falta' ? 'on' : ''}">Não deu para fazer</button></div>
+    <div id="avFiz" ${modo === 'fiz' ? '' : 'hidden'}><p>A tarefa conta como <b>feita</b>. Escreva o que você encontrou (ex.: “sem maracujá e smoked ribs no estoque”). O gestor vê no Painel.</p><textarea id="obsF" placeholder="O que você encontrou?" maxlength="200">${esc(ob)}</textarea>
+      <div class="row">${ob ? '<button id="clrF">Tirar aviso</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okF">Marcar feito com aviso</button></div></div>
+    <div id="avFalta" ${modo === 'falta' ? '' : 'hidden'}><p>Por que não deu para fazer? Com motivo, <b>não baixa a sua nota</b>.</p><div class="chips">${MOTIVOS.map((m) => `<button data-m="${m}" class="${sel === m ? 'on' : ''}">${m}</button>`).join('')}</div><textarea id="obs" placeholder="Observação (opcional)" maxlength="200"></textarea>
+      <div class="row">${s.miss[i] ? '<button id="clr">Tirar falta</button>' : '<button id="cn">Cancelar</button>'}<button class="pri" id="okm">Marcar falta</button></div></div>`);
     $('#dlgIn').dataset.item = i;
   }
   else if (Dd.m) { $('#dlgIn').querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); if (Dd.m === 'Desabafo') $('#dlgIn').querySelectorAll('[data-pa]').forEach((x) => x.classList.toggle('on', x.dataset.pa === 'dono')); }
   else if (Dd.pa) { $('#dlgIn').querySelectorAll('[data-pa]').forEach((x) => x.classList.toggle('on', x === b)); }
   else if (b.id === 'okm') { const i = $('#dlgIn').dataset.item, on = $('#dlgIn .chips .on'); if (acao({ tipo: 'falta', pessoa: cur, turno: tab, item: i, motivo: on ? on.dataset.m : 'Falta', obs: $('#obs').value.trim() })) { close(); list(); } }
+  else if (Dd.modo) { $('#dlgIn').querySelectorAll('[data-modo]').forEach((x) => x.classList.toggle('on', x === b)); $('#avFiz').hidden = Dd.modo !== 'fiz'; $('#avFalta').hidden = Dd.modo !== 'falta'; }
+  else if (b.id === 'okF') { const o = $('#obsF').value.trim(); if (!o) { $('#obsF').focus(); toast('Escreva o que você encontrou.', true); return; } if (acao({ tipo: 'marcar', pessoa: cur, turno: tab, item: $('#dlgIn').dataset.item, obs: o })) { close(); list(); } }
+  else if (b.id === 'clrF') { if (acao({ tipo: 'marcar', pessoa: cur, turno: tab, item: $('#dlgIn').dataset.item })) { close(); list(); } }
   else if (b.id === 'clr') { if (acao({ tipo: 'falta', pessoa: cur, turno: tab, item: $('#dlgIn').dataset.item, motivo: null })) { close(); list(); } }
   else if (b.id === 'cn') close();
   else if (b.id === 'ronda') { if (acao({ tipo: 'ronda', pessoa: cur })) { vibra(20); list(); } }
@@ -328,7 +336,7 @@ document.addEventListener('click', async (e) => {
       <p>Se enviar agora, ${pend.length > 1 ? 'elas contam' : 'ela conta'} como <b>não ${pend.length > 1 ? 'feitas' : 'feita'}</b> e o gestor vê no Painel.</p>
       <div class="ae-pc"><div class="ae-bar"><i style="width:${pc}%"></i></div><span><b>${feitas} de ${tot}</b> marcadas · este envio vale <b>${pc}%</b></span></div>
       <ul class="ae-lista">${pend.slice(0, 5).map((i) => `<li>${esc(i.q)}</li>`).join('')}${pend.length > 5 ? `<li class="mais">e mais ${pend.length - 5}</li>` : ''}</ul>
-      <p class="ae-dica">Não deu para fazer? Volte e toque em <b>Falta?</b> no item para avisar o motivo.</p>
+      <p class="ae-dica">Não deu para fazer, ou fez mas encontrou um problema? Volte e toque em <b>Avisar</b> no item.</p>
       <button class="ae-voltar" id="cn">Voltar e marcar</button><button class="ae-enviar" id="conf">Enviar mesmo assim</button></div>`
       : `<h3>Tudo certo!</h3><p>${all.length + hl.length} tarefas marcadas${Object.keys(s.miss).length ? ', ' + Object.keys(s.miss).length + ' com falta' : ''}.</p><div class="row"><button id="cn">Voltar</button><button class="pri" id="conf">Enviar</button></div>`);
   }
@@ -596,11 +604,11 @@ function painel() {
       ['abertura', 'fechamento'].forEach((t) => {
         const s = (x.P || {})[t] || {}, sp = s.snap;
         if (sp) {
-          sn[t].push(sp.pc); snaps++; esperados++; feitas += sp.feitas; tot += sp.tot;
+          sn[t].push(pcSnap(sp)); snaps++; esperados++; feitas += sp.feitas; tot += contaSnap(sp);
           if (!sp.atraso) noPrazo++; else rAtr.push({ d: x.d, n, t, min: sp.atraso }), lAtr.push(`${diaTxt(x.d)} · ${TNOME[t]} ${s.sent} (prazo ${sp.prazo}, ${sp.atraso} min depois)`);
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo(sp.atraso ? 'lo' : 'ok', 'Enviado ' + s.sent)}</td></tr>`);
           lPont.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]} ${s.sent}</td><td>${sp.atraso ? selo('lo', sp.atraso + ' min atrasado') : selo('ok', 'No prazo ' + (sp.prazo || ''))}</td></tr>`);
-          celulas.push(`${sp.feitas}/${sp.tot}`);
+          celulas.push(`${sp.feitas}/${contaSnap(sp)}${(sp.faltas || []).length ? ` <small class="c-lo">+${sp.faltas.length} falta</small>` : ''}`);
         } else if (passouPrazo(x.d, t, f)) {
           esperados++; celulas.push('não enviou'); rNao.push({ d: x.d, n, t });
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('bad', 'Não enviado')}</td></tr>`);
@@ -619,7 +627,7 @@ function painel() {
       <div class="xc"><div><span>Média dos dias</span><b class="mono">${nt.avg}%</b></div><div><span>÷ 10</span><b class="mono">${num(nt.avg / 10, 1)}</b></div>
       <div><span>Atrasos (−0,4 cada)</span><b class="mono ${nt.atrasos ? 'c-bad' : ''}">${nt.atrasos ? '−' + num(nt.atrasos * 0.4, 1) : '0'}</b></div><div class="tot"><span>Nota</span><b class="mono ${corNota(nt.nota)}">${num(nt.nota, 1)}</b></div></div>
       ${lAtr.length ? `<p class="xp"><b>Atrasos:</b><br>${lAtr.map(esc).join('<br>')}</p>` : ''}
-      <p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
+      <p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Tarefa com <b>falta avisada</b> (com motivo) sai da conta; só o que ficou <b>sem marcar</b> baixa a nota. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
       : `<p class="xp">Sem nota no período: ${esc(n)} não enviou abertura nem fechamento.</p>${lDias.length ? tabela(['Dia', 'Abertura', 'Fechamento', '% do dia'], lDias) : ''}` };
     return { n, p, nt, dd, ab: med(sn.abertura), fe: med(sn.fechamento), rd, rm, feitas, tot, trab: dd.filter((x) => x.ap).length };
   }).filter((x) => x.trab);
@@ -678,8 +686,13 @@ function painel() {
     EXPL['e:' + k] = { t: esc(q), h: `<div class="xc"><div><span>Esqueceu de marcar</span><b class="mono c-bad">${o.esq}</b></div><div><span>Avisou falta</span><b class="mono c-lo">${o.falta}</b></div></div>
       <p class="xp"><b>Esqueceu</b> = enviou o checklist com este item sem marcar nada (nem feito, nem falta).<br><b>Avisou falta</b> = tocou em “Falta?” e escolheu o motivo. Não é esquecimento: é um aviso de que não deu para fazer.</p>
       ${o.oc.slice().reverse().map((y) => `<div class="xoc ${y.tipo}"><div><b>${diaTxt(y.d)}</b> · ${TNOME[y.t]} · ${esc(y.n)}</div><small>${y.tipo === 'esq' ? `Enviou às ${esc(y.h)} sem marcar este item` : `Avisou falta: ${esc(y.mot)}`}</small></div>`).join('')}
-      <p class="xp mut">Os dois contam como “não feito” na nota.</p>` };
+      <p class="xp mut">Só o <b>esqueceu</b> baixa a nota. A falta avisada sai da conta.</p>` };
   });
+  // ---- avisos (feito, mas…) ----
+  const avisosEq = diasP.slice().reverse().flatMap((d) => nomes.flatMap((n) => ['abertura', 'turno', 'fechamento'].flatMap((t) => {
+    const s = ((((D.dias[d] || {}).p || {})[n] || {})[t]) || {};
+    return Object.entries(s.obs || {}).map(([id, o]) => `<div class="xoc aviso"><div><b>${esc((Cd.tarefas.find((x) => x.id === id) || { q: 'tarefa apagada' }).q)}</b></div><small>${esc(o)}</small><small class="quem">${esc(n)} · ${TNOME[t] || 'Durante'} · ${diaTxt(d)}${s.done && s.done[id] ? ' ' + s.done[id] : ''}</small></div>`);
+  }))).join('');
   // ---- hoje, agora ----
   const rows = pessoasS.map((p) => {
     const P0 = (Sh.p || {})[p.n], f = funcaoDoDia(Cd, Sh, p.n), m = metaRondas(Cd, f, hoje), k = ((P0 || {}).rondas || []);
@@ -727,6 +740,7 @@ function painel() {
   ${temHoje ? `<div><h2 class="sec">Hoje, agora</h2><div class="dc"><table class="tb"><thead><tr><th>Pessoa</th><th>Abertura</th><th>Rondas</th><th>Fechamento</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Cadastre a equipe em Ajustes.</td></tr>'}</tbody></table></div></div>` : ''}
   <div><h2 class="sec">Itens não feitos <small>toque para ver quando e quem</small></h2><div class="dc">${top.map(([q, o], k) => `<button class="rk2" data-x="e:${k}"><span class="pos mono">${k + 1}</span><div class="rkt"><div>${esc(q)}<small>${[...new Set(o.oc.map((y) => y.n))].map(esc).join(', ')} · ${o.esq ? `<span class="c-bad">${o.esq} esqueceu</span>` : ''}${o.esq && o.falta ? ' · ' : ''}${o.falta ? `<span class="c-lo">${o.falta} avisou falta</span>` : ''}</small></div><div class="trilho dupla"><i class="bad" style="--w:${o.esq / mx * 100}%;width:${o.esq / mx * 100}%"></i><i class="lo" style="--w:${o.falta / mx * 100}%;width:${o.falta / mx * 100}%"></i></div></div><b class="mono">${o.esq + o.falta}×</b></button>`).join('') || `<p class="vz">Nada ficou para trás ${umDia ? 'neste dia' : 'no período'}.</p>`}</div></div>
   </div>
+  <h2 class="sec">Avisos da equipe <small>tarefas feitas com observação</small></h2><div class="dc">${avisosEq || `<p class="vz">Nenhum aviso ${umDia ? 'neste dia' : 'no período'}.</p>`}</div>
   <h2 class="sec">Diário · não lidos (${naoLidos.length})</h2><div class="dc">${naoLidos.map(dEntry).join('') || '<p class="vz">Tudo lido.</p>'}${lidos.length ? `<details><summary>Lidos (${lidos.length})</summary>${lidos.map(dEntry).join('')}</details>` : ''}</div>
   <h2 class="sec">Pendências vencidas (${venc.length})</h2><div class="dc"><p class="vz" style="margin-top:0">Passaram de ${val} dias sem baixa e saíram da tela da equipe.</p>${venc.map((p) => pendCard(p, 1)).join('') || ''}</div>
   <h2 class="sec">Trabalho em equipe ${umDia ? 'no dia' : 'no período'}</h2><div class="dc">${ajudas || `<p class="vz">Nenhuma ajuda registrada ${umDia ? 'neste dia' : 'no período'}.</p>`}</div>`;
