@@ -37,12 +37,12 @@
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="estilo.css?v=20261222a">
+<link rel="stylesheet" href="estilo.css?v=20261222b">
 </head>
 <body>
 <header><div class="in"><button class="lojaBtn" id="lojaBtn"><div class="logo" id="logo">·</div><div><b id="lojaNome">Checklist Salão</b><small id="hoje"></small></div></button>
 <span class="marca"><small>um produto</small><img src="mettra.png" alt="Mettra" width="92" height="14"></span>
-<nav id="nav" hidden><a href="#equipe" id="nEq">Equipe</a><a href="#painel" id="nPa">Painel</a><a href="#ajustes" id="nAj">Ajustes</a></nav></div></header>
+</div></header>
 <div class="offline" id="offline" hidden></div>
 
 <p class="carregando" id="carregando">Carregando…</p>
@@ -74,6 +74,11 @@
 <div class="saved" id="toast" hidden>Salvo</div>
 <p class="foot">Mettra Checklist</p>
 
-<script type="module" src="app.js?v=20261222a"></script>
+<nav id="nav" class="tabbar" hidden aria-label="Navegação"><i class="ind" aria-hidden="true"></i>
+<a href="#equipe" id="nEq"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.3.2 3.9 1.8 4.5 4.8"/></svg><span>Equipe</span></a>
+<a href="#painel" id="nPa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11"/><path d="M10 20V5"/><path d="M16 20v-7"/><path d="M21 20H3"/></svg><span>Painel</span></a>
+<a href="#ajustes" id="nAj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></svg><span>Ajustes</span></a>
+</nav>
+<script type="module" src="app.js?v=20261222b"></script>
 </body>
 </html>

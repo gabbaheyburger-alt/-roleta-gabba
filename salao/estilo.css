@@ -439,3 +439,113 @@ header .marca{gap:4px}
 /* janelas altas: rolam por dentro e os botões Cancelar/Salvar ficam sempre visíveis embaixo */
 .dlg>div{max-height:calc(100dvh - 32px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .dlg .row{position:sticky;bottom:-22px;background:linear-gradient(transparent,#0e1019 14px);padding:18px 0 22px;margin-bottom:-22px;z-index:1}
+
+/* =====================================================================
+   LIQUID GLASS — só em elementos que flutuam (barras, seletores, menus,
+   botões flutuantes). Cards, listas, formulários e fundo continuam sólidos.
+   ===================================================================== */
+:root{
+  --vidro:rgba(20,22,34,.5);
+  --vidro-forte:rgba(16,18,28,.74);
+  --vidro-blur:blur(22px) saturate(185%) brightness(1.06);
+  --mola:cubic-bezier(.34,1.56,.64,1);
+  --suave:cubic-bezier(.2,.8,.2,1);
+}
+/* receita do vidro: tinta + desfoque + luz de cima + borda que pega luz + sombra */
+header,.tabbar,.vg,#vList .seg,.dash .per:not(.setor),.dash .sair,.back,.saved,.dlg>div,#folha .fsh{
+  position:relative;isolation:isolate;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 62%,rgba(255,255,255,.035)),var(--vidro)!important;
+  -webkit-backdrop-filter:var(--vidro-blur);backdrop-filter:var(--vidro-blur);
+  border:1px solid rgba(255,255,255,.09)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(255,255,255,.04),0 14px 34px rgba(0,0,0,.42),0 2px 6px rgba(0,0,0,.28)!important;
+}
+/* aro que refrata a luz nas bordas (mais claro em cima à esquerda e embaixo à direita) */
+header::before,.tabbar::before,#vList .seg::before,.dash .per:not(.setor)::before,.dlg>div::before,#folha .fsh::before,.back::before,.dash .sair::before,.saved::before{
+  content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;
+  background:linear-gradient(140deg,rgba(255,255,255,.38),rgba(255,255,255,.06) 30%,rgba(255,255,255,0) 55%,rgba(255,255,255,.14) 85%,rgba(255,255,255,.3));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+}
+
+/* ---- barra superior ---- */
+header{background-color:transparent!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.07)!important;border-radius:0;box-shadow:0 1px 0 rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.25)!important;padding-top:env(safe-area-inset-top)}
+header::before{inset:auto 0 -1px 0;height:1px;padding:0;-webkit-mask:none;mask:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18) 30%,rgba(255,255,255,.18) 70%,transparent)}
+body:has(#vPainel.dash:not([hidden])) header{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0)),rgba(5,6,12,.55)!important}
+
+/* ---- barra de navegação inferior: cápsula flutuante ---- */
+.tabbar{position:fixed;z-index:15;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);
+  width:min(400px,calc(100% - 32px));display:grid;grid-template-columns:repeat(3,1fr);padding:5px;border-radius:999px;
+  transition:transform .45s var(--suave),opacity .3s}
+.tabbar[hidden]{display:none}
+.tabbar.some{transform:translate(-50%,140%);opacity:0;pointer-events:none}
+.tabbar a{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;border-radius:999px;
+  color:rgba(241,238,232,.62);text-decoration:none;font-size:11px;font-weight:600;letter-spacing:.01em;-webkit-tap-highlight-color:transparent;
+  transition:color .25s,transform .4s var(--mola)}
+.tabbar a svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar a.on{color:#fff}
+.tabbar a:active{transform:scale(.9);transition-duration:.08s}
+.tabbar .ind{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.05);
+  transform:translateX(calc(var(--i,0) * 100%));transition:transform .5s var(--mola)}
+.tabbar .ind::after{content:"";position:absolute;left:50%;bottom:3px;width:16px;height:3px;margin-left:-8px;border-radius:3px;background:#ff2d55;box-shadow:0 0 8px #ff2d55aa}
+/* o conteúdo passa por trás da barra: espaço no fim de cada tela */
+main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.foot{margin-bottom:calc(96px + env(safe-area-inset-bottom))}
+
+/* ---- botão Enviar do checklist: flutua sólido, sem faixa atrás ---- */
+.send{background:none!important;pointer-events:none;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
+.send button{pointer-events:auto;border-radius:999px!important;box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.1)!important}
+
+/* ---- seletores de abas ---- */
+#vList .seg{position:sticky;top:calc(var(--hh,72px) + 8px);z-index:4;border-radius:999px;padding:4px}
+#vList .seg button{border-radius:999px;transition:background .3s var(--suave),color .2s,transform .4s var(--mola)}
+.dash .per:not(.setor){position:sticky;top:calc(var(--hh,72px) + 8px);z-index:4;border-radius:999px;padding:4px;gap:4px;margin:10px 0 8px}
+.dash .per:not(.setor) button{border:0;background:transparent;min-height:36px;padding:7px 14px}
+.dash .per:not(.setor) button.on{background:rgba(255,255,255,.92);color:#05060c;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+
+/* ---- botões flutuantes / controles de navegação ---- */
+.back{display:inline-flex;align-items:center;gap:4px;border-radius:999px!important;padding:8px 14px 8px 10px!important;margin:12px 0 4px;font-weight:600}
+.dash .sair{border-radius:999px!important;width:44px;height:44px;display:grid;place-items:center}
+
+/* ---- menus suspensos e folhas ---- */
+.dlg{background:rgba(0,0,0,.45)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dlg>div,#folha .fsh{--vidro:var(--vidro-forte);border-radius:28px!important}
+.dlg>div input,.dlg>div select,.dlg>div textarea{background:rgba(5,6,12,.7)!important}
+.dlg .row{background:linear-gradient(transparent,rgba(16,18,28,.92) 14px)!important}
+#folha .fsh{border-radius:28px 28px 0 0!important}
+#folha .fbk{background:rgba(3,6,26,.5)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#folha .xc>div,#folha .xoc,#folha .xdet{background:rgba(5,6,12,.72)!important}
+
+/* ---- aviso "Salvo" ---- */
+.saved{border-radius:999px!important;color:#fff!important;padding:10px 18px 10px 34px!important;bottom:calc(env(safe-area-inset-bottom) + 92px)!important;font-weight:600!important}
+.saved::after{content:"";position:absolute;left:14px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+body:has(#vList:not([hidden])) .saved{bottom:calc(env(safe-area-inset-bottom) + 92px)!important}
+
+/* ---- microinterações: compressão ao tocar, mola ao soltar ---- */
+button,.btn2{transition:transform .45s var(--mola),background-color .2s,color .2s,box-shadow .2s}
+button:active,.btn2:active{transform:scale(.96);transition-duration:.08s}
+.item:active{transform:scale(.985)}
+/* sem brilho passando nos cartões (evita efeito artificial) */
+.dash .flut::after{display:none!important}
+
+/* ---- transição entre telas ---- */
+@media (prefers-reduced-motion:no-preference){
+  main:not([hidden]){animation:entra .32s var(--suave) both}
+  @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+@media (prefers-reduced-motion:reduce){
+  .tabbar,.tabbar .ind,.tabbar a,button,.btn2{transition:none!important}
+}
+
+/* ---- acessibilidade e aparelhos sem desfoque: vidro vira superfície sólida ---- */
+@media (prefers-reduced-transparency:reduce){
+  header,.tabbar,#vList .seg,.dash .per:not(.setor),.dash .sair,.back,.saved,.dlg>div,#folha .fsh{background:#151826!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  header,.tabbar,#vList .seg,.dash .per:not(.setor),.dash .sair,.back,.saved,.dlg>div,#folha .fsh{background:#151826!important}
+}
+@media (min-width:900px){.tabbar{bottom:20px}}
+.saved.err::after{background:#ff3b5c;box-shadow:0 0 8px #ff3b5c}
+/* a receita do vidro não pode tirar a posição de quem já flutua */
+header{position:sticky!important;top:0}
+.saved{position:fixed!important}
+#folha .fsh{position:absolute!important}
