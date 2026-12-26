@@ -680,3 +680,7 @@ body:has(#verComo:not([hidden])) #list .fb:not(:has(*)){opacity:.55}
 .dash .xoc.aviso small{display:block;color:#d7d9ea;margin-top:2px}.dash .xoc.aviso small.quem{color:#9aa0b8;font-size:12px}
 .pd .tag.amb{background:rgba(255,197,61,.16);color:#ffc53d}
 .pd .meta.desde{font-size:12px;color:#9aa0b8}.pd .meta.desde small{font-size:11px;color:#c9cbe0;font-weight:600;text-transform:lowercase}
+.chips.gest{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.gchip{display:inline-flex;align-items:center;gap:4px;padding:6px 6px 6px 14px;border-radius:999px;background:#0e1019;border:1px solid #1c2033;font-weight:600}
+.gchip .x{width:28px;height:28px;min-height:0;font-size:18px}
+.gchip .x{display:grid!important;place-items:center;padding:0!important;line-height:1;border:0!important;background:#ffffff10!important;border-radius:50%;position:static!important;margin:0!important}

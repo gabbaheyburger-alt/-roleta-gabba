@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261222m'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261226a'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -186,7 +186,7 @@ const st = (p, t) => { const P0 = ((S.p || {})[p] || {})[t]; return P0 ? { done:
 const av = (p, cls = '') => `<span class="av ${cls}" style="background:${p.c}">${esc(p.n[0].toUpperCase())}</span>`;
 const VAL = () => C.validade || 7;
 const age = (p) => Math.floor((Date.now() - p.em) / 864e5);
-const pessoasSel = (id, sel) => `<select id="${id}">${C.pessoas.map((p) => `<option ${p.n === sel ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select>`;
+const pessoasSel = (id, sel) => `<select id="${id}"><optgroup label="Equipe">${C.pessoas.map((p) => `<option ${p.n === sel ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</optgroup>${(C.gestao || []).length ? `<optgroup label="Gestão">${C.gestao.map((n) => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>` : ''}</select>`;
 const hora = () => { const h = Number(hm(Date.now()).slice(0, 2)); return h < 5 ? h + 24 : h; };
 
 const IC_PEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg>';
@@ -396,10 +396,10 @@ function pendencias() {
  <div id="plist">${filtroPend(busca).map((p) => pendCard(p)).join('') || '<p class="demo">Nenhuma pendência aberta.</p>'}</div>
  ${RESOLV.length ? `<details><summary>Resolvidas recentemente (${RESOLV.length})</summary>${RESOLV.map((p) => `<div class="dz aj"><div class="meta">${esc(p.cli || '')} · baixa por ${esc(p.baixa.por || '—')} ${dias(Math.floor((Date.now() - p.baixa.em) / 864e5))}</div><p>${esc(p.oq)}<br><b>${esc(p.baixa.como)}</b>${p.baixa.obs ? ' · ' + esc(p.baixa.obs) : ''}</p></div>`).join('')}</details>` : ''}`;
 }
-const quemSel = (id) => (C.pessoas.length ? pessoasSel(id, cur) : '<p class="hint">Cadastre a equipe em Ajustes.</p>');
+const quemSel = (id) => (C.pessoas.length || (C.gestao || []).length ? pessoasSel(id, cur) : '<p class="hint">Cadastre a equipe em Ajustes.</p>');
 function novaP() {
   dlg(`<h3>Nova pendência</h3><div class="chips">${TIPOS_P.map((t, i) => `<button data-m="${t}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
- <label>Cliente</label><input type="text" id="pcli" placeholder="Nome, apelido ou mesa" maxlength="60">
+ <label>Cliente ou assunto</label><input type="text" id="pcli" placeholder="Nome, mesa ou assunto" maxlength="60">
  <label>Telefone (opcional)</label><input type="text" id="ptel" inputmode="tel" placeholder="(85) 9 0000-0000" maxlength="20">
  <label>O que aconteceu e o que ficou combinado</label><textarea id="poq" placeholder="Ex.: Pediu 1 Coca lata e não foi. Ficou como crédito." maxlength="500"></textarea>
  <label>Quem está registrando</label>${quemSel('ppor')}
@@ -827,6 +827,9 @@ function ajustes() {
  <h2>Pessoas</h2><p class="hint">Função fixa ou Folguista (escolhe a função no dia em que cobre a folga). Remover alguém não apaga o histórico.</p>
  ${Cd.pessoas.map((p, i) => `<div class="rowp">${av(p)}<b>${esc(p.n)}</b><select data-pf="${i}" aria-label="Função de ${esc(p.n)}">${funOpts(p.f, 1)}</select>${PPINS.includes(p.n) ? `<button class="btn2 ppz" data-ppz="${esc(p.n)}" title="Zerar o PIN de ${esc(p.n)}">PIN</button>` : ''}<button class="x" data-pdel="${i}" aria-label="Remover">×</button></div>`).join('')}
  <div class="add"><input type="text" id="novoNome" placeholder="Nome de quem entrou" maxlength="30"><select id="novaF">${funOpts('', 1)}</select><button id="addP">Adicionar</button></div>
+ <h2>Gestão <small style="font-weight:500;color:var(--mut)">(sem checklist)</small></h2><p class="hint">Quem registra pendências, escreve no diário ou dá baixa, mas não tem checklist (ex.: dono, sócia, gerente). Não aparece na lista da equipe nem no Painel.</p>
+ <div class="chips gest">${(Cd.gestao || []).map((n, i) => `<span class="gchip">${esc(n)}<button class="x" data-gdel="${i}" aria-label="Tirar ${esc(n)}">×</button></span>`).join('') || '<span class="hint">Ninguém ainda.</span>'}</div>
+ <div class="add"><input type="text" id="novoG" placeholder="Nome (ex.: Karlo)" maxlength="30"><button id="addG">Adicionar</button></div>
  <h2>Funções e rondas</h2><p class="hint">Cada função pode ter uma ronda com botão de horário, como banheiro e salão.</p>
  ${Cd.funcoes.map((f, i) => `<div class="fun"><div><b>${esc(f.n)}</b><small style="display:block;color:var(--mut);font-size:13px">${esc(f.s || 'Salão')} · ${f.ronda && f.ronda.min ? esc(f.ronda.t) : 'sem ronda'}${f.prazo && (f.prazo.abertura || f.prazo.fechamento) ? ' · prazo próprio' : ''}</small></div><button class="btn2" data-fed="${i}">Editar</button><button class="x" data-fdel="${i}" aria-label="Remover função">×</button></div>`).join('')}
  <div class="add"><input type="text" id="novaFun" placeholder="Nova função (ex.: Caixa)" maxlength="30"><button id="addF">Criar função</button></div>
@@ -918,6 +921,8 @@ async function aj(b, Dd) {
   else if (b.id === 'esvaziarOk') { D.config.tarefas = []; close(); salvarC(); }
   else if (Dd.ppz) dlg(`<h3>Zerar o PIN de ${esc(Dd.ppz)}?</h3><p>Use quando a pessoa esqueceu. No próximo toque no nome, ela cria um PIN novo. Nada do que ela marcou muda.</p><div class="row"><button id="cn">Cancelar</button><button class="pri" data-ppzok="${esc(Dd.ppz)}">Zerar PIN</button></div>`);
   else if (Dd.ppzok) { close(); await donoAcao('dono-ppin-zerar', { nome: Dd.ppzok }, 'PIN zerado'); }
+  else if (b.id === 'addG') { const n = $('#novoG').value.trim(); if (!n) { $('#novoG').focus(); return; } const g = D.config.gestao = D.config.gestao || []; if (g.includes(n) || D.config.pessoas.some((p) => p.n === n)) { toast('Esse nome já existe.', true); return; } g.push(n); salvarC(); }
+  else if (Dd.gdel !== undefined) { D.config.gestao.splice(+Dd.gdel, 1); salvarC(); }
   else if (b.id === 'zerar') dlg(`<h3>Zerar todos os registros?</h3><p>Apaga checklists, rondas, envios, pendências e diário de <b>${esc(D.loja ? D.loja.nome : 'esta loja')}</b>. <b>Não dá para desfazer.</b> Equipe, tarefas, prazos e PIN continuam.</p><label>Para confirmar, escreva ZERAR</label><input type="text" id="zerarTxt" autocomplete="off" autocapitalize="characters" maxlength="10"><div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri perigo" id="zerarOk">Zerar</button></div>`);
   else if (b.id === 'zerarOk') {
     const t = $('#zerarTxt').value.trim().toUpperCase(); if (t !== 'ZERAR') { toast('Escreva ZERAR para confirmar.', true); $('#zerarTxt').focus(); return; }
