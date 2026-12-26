@@ -120,8 +120,15 @@
     "hoje": {
       "ativo": true,
       "nome": "Pra Hoje",
-      "ate": "2026-11-28T23:59",
+      "ate": "2026-12-26T23:59",
       "itens": [
+        {
+          "midia": "vid/u1798298748694.mp4",
+          "prato": "",
+          "txt": "",
+          "sub": "",
+          "btn": "pedir"
+        },
         {
           "midia": "vid/u1795881946402.mp4",
           "prato": "Feijoada completa",
@@ -132,13 +139,6 @@
         {
           "midia": "vid/u1795885163000.mp4",
           "prato": "Filé à parmegiana",
-          "txt": "",
-          "sub": "",
-          "btn": "pedir"
-        },
-        {
-          "midia": "vid/u1798298748694.mov",
-          "prato": "",
           "txt": "",
           "sub": "",
           "btn": "pedir"
@@ -328,7 +328,7 @@
       "nome": "enviado em 26/12 12:25"
     },
     {
-      "arq": "vid/u1798298748694.mov",
+      "arq": "vid/u1798298748694.mp4",
       "nome": "enviado em 26/12 12:25"
     }
   ],

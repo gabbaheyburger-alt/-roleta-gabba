@@ -618,7 +618,7 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
   const ateMuda = () => { const d = $('hoje-dia').value, h = $('hoje-hora').value || '23:59'; C.stories.hoje.ate = d ? d + 'T' + h : ''; marca(); };
   $('hoje-dia').addEventListener('change', ateMuda); $('hoje-hora').addEventListener('change', ateMuda);
   $('hoje-renova').addEventListener('click', () => { const H = C.stories.hoje; H.ativo = true; H.ate = hojeStr() + 'T23:59'; marca(); desenhaStories(); msg($('msg'), 'Pra Hoje vale até 23h59 de hoje. Toque em Salvar.'); });
-  $('hoje-add').addEventListener('click', () => { const H = C.stories.hoje; H.itens.push(novoStory()); if (!H.ativo) { H.ativo = true; } if (!H.ate) { H.ate = hojeStr() + 'T23:59'; } marca(); desenhaStories(); });
+  $('hoje-add').addEventListener('click', () => { const H = C.stories.hoje; H.itens.unshift(novoStory()); H.ativo = true; if (!H.ate || H.ate.slice(0, 10) < hojeStr()) { H.ate = hojeStr() + 'T23:59'; } marca(); desenhaStories(); });
   $('grupo-add').addEventListener('click', () => { C.stories.grupos.push({ nome: '', capa: '', itens: [novoStory()] }); marca(); desenhaStories(); const cs = $('grupos').querySelectorAll('section'); const u = cs[cs.length - 1]; if (u) { u.scrollIntoView({ behavior: 'smooth', block: 'start' }); const inp = u.querySelector('input[type=text]'); if (inp) inp.focus(); } });
 
   const VIDEOS = [['vid/feijoada-completa.mp4', 'Feijoada completa (fumaça)'], ['vid/moela.mp4', 'Moela ao molho'], ['vid/feijoada.mp4', 'Feijoada sendo servida'], ['vid/pastel.mp4', 'Mini pastéis de queijo']];
@@ -828,6 +828,7 @@ input[type=date] { font: 600 1.05rem var(--body); color: var(--fg); background: 
     [].concat(((S.hoje || {}).itens || []), ...((S.grupos || []).map(g => g.itens || []))).forEach(st => { if (!st.midia && !erro) erro = 'Tem um story sem foto ou vídeo na aba Stories (quadro vazio). Escolha a mídia ou toque em Apagar nele.'; });
     (S.grupos || []).forEach(g => { g.nome = (g.nome || '').trim(); if (!g.nome && !erro) erro = 'Tem bolinha sem nome na aba Stories.'; });
     if (S.hoje && S.hoje.ativo && !(S.hoje.itens || []).length && !erro) erro = 'O story do dia está ligado mas não tem nenhum story.';
+    if (S.hoje && S.hoje.ativo && (S.hoje.itens || []).length && S.hoje.ate && S.hoje.ate.slice(0, 10) < hojeStr()) { S.hoje.ate = hojeStr() + 'T23:59'; desenhaStories(); }
     const PR = C.promo || {};
     ['titulo', 'de', 'por', 'texto', 'botaoTexto'].forEach(k => { if (typeof PR[k] === 'string') PR[k] = PR[k].trim(); });
     if (PR.ativo && !PR.titulo && !erro) erro = 'A Promoção está ligada mas está sem título.';
