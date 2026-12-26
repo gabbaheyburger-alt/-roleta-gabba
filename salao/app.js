@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261226a'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261226b'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -570,6 +570,29 @@ function arrastarFolha(s) {
 function fecharFolha() { const s = $('#folha'); if (!s || s.hidden) return; s.classList.remove('on'); setTimeout(() => { s.hidden = true; }, MOVE ? 260 : 0); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
 
+// "Dia da pessoa": tarefa por tarefa, como ficou em cada turno (só leitura)
+function diaDaPessoa(Cd, n, d, S) {
+  const P = (S.p || {})[n] || {}, f = funcaoDoDia(Cd, S, n), dow = diaSemana(d);
+  const data = new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  if (!f) return { t: `${esc(n)} · ${data}`, h: `<p class="xp">Sem registro neste dia (folga ou não abriu o app).</p><button class="lnk" data-x="p:${esc(n)}">‹ Voltar para a nota</button>` };
+  const blocos = TURNOS.map(([t, rot]) => {
+    const s = P[t] || {}, done = s.done || {}, miss = s.miss || {}, obs = s.obs || {}, sp = s.snap;
+    const lista = tarefasDe(Cd, f, t, dow), hl = ajudasDe(Cd, f, t, dow);
+    if (!lista.length && !hl.length) return '';
+    const li = lista.map((x) => done[x.id] ? `<li class="ok"><b>✓</b>${esc(x.q)}<small>${obs[x.id] ? 'feito ' + done[x.id] + ' · aviso: ' + esc(obs[x.id]) : 'feito ' + done[x.id]}</small></li>`
+      : miss[x.id] ? `<li class="falta ${faltaJusta(miss[x.id]) ? 'justa' : ''}"><b>!</b>${esc(x.q)}<small>Falta: ${esc(miss[x.id])}${faltaJusta(miss[x.id]) ? ' (não baixa a nota)' : ''}</small></li>`
+      : `<li class="vazio"><b>○</b>${esc(x.q)}<small>em branco</small></li>`).join('')
+      + hl.map((x) => { const a = (S.ajuda || {})[x.id]; return a && a.por === n ? `<li class="ok"><b>✓</b>Ajudar: ${esc(x.q)}<small>ajudou ${a.h}</small></li>` : `<li class="vazio"><b>○</b>Ajudar: ${esc(x.q)}<small>não marcou ajuda</small></li>`; }).join('');
+    const feitas = lista.filter((x) => done[x.id]).length, branco = lista.filter((x) => !done[x.id] && !miss[x.id]).length;
+    const cab = s.sent ? `Enviado ${s.sent}${sp && sp.atraso ? ` · <span class="c-lo">${sp.atraso} min atrasado</span>` : ''}` : (Object.keys(done).length + Object.keys(miss).length ? '<span class="c-bad">Começou, mas não enviou</span>' : '<span class="c-bad">Não enviado</span>');
+    return `<div class="dpt"><h4>${rot}<small>${cab} · ${feitas}/${lista.length} feitas${branco ? ` · <span class="c-bad">${branco} em branco</span>` : ''}</small></h4><ul class="dpl">${li}</ul></div>`;
+  }).join('');
+  const r = (P.rondas || []);
+  return { t: `${esc(n)} · ${data}`, h: `<p class="xp">Função no dia: <b>${esc(f)}</b>. Assim ficou cada turno:</p>${blocos}
+    ${r.length ? `<p class="xp"><b>Rondas:</b> ${r.map(esc).join(' · ')}</p>` : ''}
+    <p class="xp mut">✓ feito · ! falta avisada · ○ em branco (conta como esquecido quando o turno é enviado).</p>
+    <button class="lnk" data-x="p:${esc(n)}">‹ Voltar para a nota</button>` };
+}
 function painel() {
   const v = $('#vPainel'); v.classList.add('dash'); if (!D) { v.classList.remove('dash'); v.innerHTML = pinView('Painel do dono'); return; }
   const Cd = D.config, hoje = D.dia, diasP = diasDoPeriodo(hoje), temHoje = diasP.includes(hoje), umDia = diasP.length === 1;
@@ -614,8 +637,10 @@ function painel() {
           lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('bad', 'Não enviado')}</td></tr>`);
         } else { celulas.push('ainda no prazo'); lTurnos.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td>${TNOME[t]}</td><td>${selo('nd', 'No prazo até ' + prazoDe(t, x.d, f))}</td></tr>`); }
       });
-      if (x.r) lDias.push(`<tr><td>${diaTxt(x.d)}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td class="mono"><b class="c-${faixa(x.r.pc)}">${x.r.pc}%</b></td></tr>`);
-      else lDias.push(`<tr><td>${diaTxt(x.d)}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td>—</td></tr>`);
+      EXPL['d:' + n + '|' + x.d] = diaDaPessoa(Cd, n, x.d, D.dias[x.d] || {});
+      const dl = `<button class="lnk dlink" data-x="d:${esc(n)}|${x.d}">${diaTxt(x.d)} ›</button>`;
+      if (x.r) lDias.push(`<tr><td>${dl}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td class="mono"><b class="c-${faixa(x.r.pc)}">${x.r.pc}%</b></td></tr>`);
+      else lDias.push(`<tr><td>${dl}</td><td class="mono">${celulas[0]}</td><td class="mono">${celulas[1]}</td><td>—</td></tr>`);
       const m = metaRondas(Cd, f, x.d), hs = ((x.P || {}).rondas || []);
       rd += hs.length; rondasTot += hs.length; if (m) { rm += m; rondasMeta += m; metaEstim = true; }
       if (m || hs.length) lRondas.push(`<tr><td>${diaTxt(x.d)}</td><td>${esc(n)}</td><td class="mono">${hs.length}${m ? ' / ' + m : ''}</td><td><small>${hs.map(esc).join(' · ') || '—'}</small></td></tr>`);
@@ -627,7 +652,7 @@ function painel() {
       <div class="xc"><div><span>Média dos dias</span><b class="mono">${nt.avg}%</b></div><div><span>÷ 10</span><b class="mono">${num(nt.avg / 10, 1)}</b></div>
       <div><span>Atrasos (−0,4 cada)</span><b class="mono ${nt.atrasos ? 'c-bad' : ''}">${nt.atrasos ? '−' + num(nt.atrasos * 0.4, 1) : '0'}</b></div><div class="tot"><span>Nota</span><b class="mono ${corNota(nt.nota)}">${num(nt.nota, 1)}</b></div></div>
       ${lAtr.length ? `<p class="xp"><b>Atrasos:</b><br>${lAtr.map(esc).join('<br>')}</p>` : ''}
-      <p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Falta por <b>estoque, pedido ou quebrado</b> sai da conta. <b>Sem marcar</b>, <b>Não deu tempo</b> e <b>Outro</b> contam como não feito. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
+      <p class="xp mut">Toque num dia para ver tarefa por tarefa o que foi marcado.</p><p class="xp mut">“% do dia” = tarefas feitas ÷ total, somando abertura e fechamento. Falta por <b>estoque, pedido ou quebrado</b> sai da conta. <b>Sem marcar</b>, <b>Não deu tempo</b> e <b>Outro</b> contam como não feito. Turno não enviado não entra na média; aparece em “Turnos enviados”. Verde ≥ 8 · amarelo 6 a 8 · vermelho abaixo de 6.</p>`
       : `<p class="xp">Sem nota no período: ${esc(n)} não enviou abertura nem fechamento.</p>${lDias.length ? tabela(['Dia', 'Abertura', 'Fechamento', '% do dia'], lDias) : ''}` };
     return { n, p, nt, dd, ab: med(sn.abertura), fe: med(sn.fechamento), rd, rm, feitas, tot, trab: dd.filter((x) => x.ap).length };
   }).filter((x) => x.trab);
@@ -685,7 +710,7 @@ function painel() {
   top.forEach(([q, o], k) => {
     EXPL['e:' + k] = { t: esc(q), h: `<div class="xc"><div><span>Esqueceu de marcar</span><b class="mono c-bad">${o.esq}</b></div><div><span>Avisou falta</span><b class="mono c-lo">${o.falta}</b></div></div>
       <p class="xp"><b>Esqueceu</b> = enviou o checklist com este item sem marcar nada (nem feito, nem falta).<br><b>Avisou falta</b> = tocou em “Falta?” e escolheu o motivo. Não é esquecimento: é um aviso de que não deu para fazer.</p>
-      ${o.oc.slice().reverse().map((y) => `<div class="xoc ${y.tipo}"><div><b>${diaTxt(y.d)}</b> · ${TNOME[y.t]} · ${esc(y.n)}</div><small>${y.tipo === 'esq' ? `Enviou às ${esc(y.h)} sem marcar este item` : `Avisou falta: ${esc(y.mot)}`}</small></div>`).join('')}
+      ${o.oc.slice().reverse().map((y) => `<div class="xoc ${y.tipo}"><div><button class="lnk dlink" data-x="d:${esc(y.n)}|${y.d}">${diaTxt(y.d)} ›</button> · ${TNOME[y.t]} · ${esc(y.n)}</div><small>${y.tipo === 'esq' ? `Enviou às ${esc(y.h)} sem marcar este item` : `Avisou falta: ${esc(y.mot)}`}</small></div>`).join('')}
       <p class="xp mut">Baixa a nota: <b>esqueceu</b>, <b>Não deu tempo</b> e <b>Outro</b>. Não baixa: estoque, pedido e quebrado.</p>` };
   });
   // ---- avisos (feito, mas…) ----

@@ -684,3 +684,13 @@ body:has(#verComo:not([hidden])) #list .fb:not(:has(*)){opacity:.55}
 .gchip{display:inline-flex;align-items:center;gap:4px;padding:6px 6px 6px 14px;border-radius:999px;background:#0e1019;border:1px solid #1c2033;font-weight:600}
 .gchip .x{width:28px;height:28px;min-height:0;font-size:18px}
 .gchip .x{display:grid!important;place-items:center;padding:0!important;line-height:1;border:0!important;background:#ffffff10!important;border-radius:50%;position:static!important;margin:0!important}
+/* Dia da pessoa (folha) */
+#folha .dlink{font:inherit;color:#8fa2ff;font-weight:600;text-decoration:none;padding:0}
+.dpt{margin:12px 0}.dpt h4{margin:0 0 6px;font-size:16px}.dpt h4 small{display:block;font-size:12px;font-weight:500;color:#9aa0b8;margin-top:2px}
+.dpl{list-style:none;margin:0;padding:0;border:1px solid #1c2033;border-radius:14px;overflow:hidden;background:rgba(5,6,12,.72)}
+.dpl li{position:relative;padding:9px 12px 9px 38px;border-bottom:1px solid #1c2033;font-size:14px;color:#e6e8f5}
+.dpl li:last-child{border-bottom:0}
+.dpl li b{position:absolute;left:12px;top:9px;width:18px;text-align:center}
+.dpl li small{display:block;font-size:12px;color:#9aa0b8;margin-top:1px}
+.dpl li.ok b{color:#22e58a}.dpl li.falta b{color:#ffc53d}.dpl li.falta.justa b{color:#7dd3fc}.dpl li.vazio b{color:#ff3b5c}
+.dpl li.vazio{background:rgba(255,59,92,.06)}
