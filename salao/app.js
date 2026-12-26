@@ -10,7 +10,7 @@
  * numa fila no celular e envia ao servidor; sem internet, a fila espera e envia quando a conexão voltar.
  */
 import { FOLG, TURNOS, MOTIVOS, TIPOS_P, COMO_BAIXA, TIPOS_D, CORES, RONDA_MIN, aplicar, funcaoDoDia, quemNaFuncao, tarefasDe, ajudasDe, grupos,
-  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261226b'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
+  turnoDe, diaSemana, somarDias, minutosNoDia, minutosDe, minPrazo, prazoDo, setorDe, resumoDoDia, notaDaSemana, pcSnap, contaSnap, faltaJusta } from '../assistente/salao-regras.js?v=20261226c'; // ?v= força o celular a baixar a versão nova (mude junto com o index.html)
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -357,6 +357,8 @@ document.addEventListener('click', async (e) => {
     await salvarNaRede(b, () => api('pend-nova', { tipo: $('#dlgIn .chips .on').dataset.m, cli: $('#pcli').value.trim(), tel: $('#ptel').value.trim(), oq, por: $('#ppor') ? $('#ppor').value : '' }), 'Pendência registrada');
   }
   else if (Dd.baixa) baixaDlg(Dd.baixa);
+  else if (Dd.cien) dlg(`<h3>Ciente</h3><p>Marque que você viu esta pendência. Ela continua aberta até alguém dar baixa.</p><label>Quem viu</label>${quemSel('cpor')}<div class="row" style="margin-top:14px"><button id="cn">Cancelar</button><button class="pri" data-cienok="${Dd.cien}">Estou ciente</button></div>`);
+  else if (Dd.cienok) { await salvarNaRede(b, () => api('pend-ciente', { id: Dd.cienok, por: $('#cpor') ? $('#cpor').value : '' }), 'Ciente registrado'); }
   else if (b.id === 'bSave') {
     await salvarNaRede(b, () => api('pend-baixa', { id: $('#dlgIn').dataset.pid, por: $('#bpor') ? $('#bpor').value : (D ? 'Dono/gestor' : ''), como: $('#dlgIn .chips .on').dataset.m, obs: $('#bobs').value.trim() }), 'Baixa registrada');
   }
@@ -383,10 +385,11 @@ async function salvarNaRede(b, fn, ok) {
 
 // ---------- Pendências ----------
 function pendCard(p, dono) {
-  const k = age(p), rest = VAL() - k;
+  const k = age(p), rest = VAL() - k, vis = Object.keys(p.vistos || {}), falta = C.pessoas.map((x) => x.n).filter((n) => !vis.includes(n));
+  const cien = `<div class="cien">${vis.length ? `<span class="ok">✓ Ciente: ${vis.map(esc).join(', ')}</span>` : ''}${falta.length ? `<span class="nao">Ainda não viu: ${falta.map(esc).join(', ')}</span>` : '<span class="ok">Toda a equipe viu</span>'}</div>`;
   return `<div class="pd"><div class="tp"><span class="tag ${p.tipo === 'Crédito de cliente' ? 'red' : p.tipo === 'Aguardando estoque' ? 'amb' : 'blue'}">${esc(p.tipo)}</span><span class="meta desde">pendente desde <small>${new Date(p.em).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Fortaleza' }).replace('.', '')}</small></span></div>
  <h3>${esc(p.cli || 'Sem nome')}</h3><p>${esc(p.oq)}</p><div class="meta">Registrado por ${esc(p.por || '—')}${p.tel ? ' · ' + esc(p.tel) : ''}${dono ? ' · fora da tela da equipe' : ' · sai da tela ' + (rest <= 1 ? 'amanhã' : 'em ' + rest + ' dias')}</div>
- <div class="acts"><button data-baixa="${p.id}">Dar baixa</button>${dono ? `<button class="sec2" data-renova="${p.id}">Renovar ${VAL()} dias</button>` : ''}${p.tel ? `<a class="sec2" href="https://wa.me/55${esc(p.tel.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>`;
+ ${cien}<div class="acts"><button data-baixa="${p.id}">Dar baixa</button><button class="sec2" data-cien="${p.id}">Ciente</button>${dono ? `<button class="sec2" data-renova="${p.id}">Renovar ${VAL()} dias</button>` : ''}${p.tel ? `<a class="sec2" href="https://wa.me/55${esc(p.tel.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div></div>`;
 }
 function filtroPend(q) { q = q.toLowerCase(); return PEND.filter((p) => !q || (p.cli + ' ' + p.tel + ' ' + p.oq).toLowerCase().includes(q)); }
 function pendencias() {
@@ -394,7 +397,7 @@ function pendencias() {
  <button class="big" id="novaP">+ Nova pendência</button>
  <input type="text" class="srch" id="busca" placeholder="Buscar por nome ou telefone do cliente" value="${esc(busca)}">
  <div id="plist">${filtroPend(busca).map((p) => pendCard(p)).join('') || '<p class="demo">Nenhuma pendência aberta.</p>'}</div>
- ${RESOLV.length ? `<details><summary>Resolvidas recentemente (${RESOLV.length})</summary>${RESOLV.map((p) => `<div class="dz aj"><div class="meta">${esc(p.cli || '')} · baixa por ${esc(p.baixa.por || '—')} ${dias(Math.floor((Date.now() - p.baixa.em) / 864e5))}</div><p>${esc(p.oq)}<br><b>${esc(p.baixa.como)}</b>${p.baixa.obs ? ' · ' + esc(p.baixa.obs) : ''}</p></div>`).join('')}</details>` : ''}`;
+ ${RESOLV.length ? `<details open class="resolv"><summary>Resolvidas recentemente (${RESOLV.length})</summary>${RESOLV.map((p) => `<div class="dz aj"><div class="meta">${esc(p.cli || '')} · baixa por ${esc(p.baixa.por || '—')} ${dias(Math.floor((Date.now() - p.baixa.em) / 864e5))}</div><p>${esc(p.oq)}<br><b>${esc(p.baixa.como)}</b>${p.baixa.obs ? ' · ' + esc(p.baixa.obs) : ''}</p></div>`).join('')}</details>` : ''}`;
 }
 const quemSel = (id) => (C.pessoas.length || (C.gestao || []).length ? pessoasSel(id, cur) : '<p class="hint">Cadastre a equipe em Ajustes.</p>');
 function novaP() {
@@ -732,6 +735,9 @@ function painel() {
     return `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(a.por)} ajudou ${esc(dono)}<small>${esc(x ? x.q : 'tarefa apagada')} · ${d === hoje ? 'hoje' : DNL[diaSemana(d)] + ' ' + fmt(d)} ${a.h}</small></div>${selo(a.conf === true ? 'ok' : a.conf === false ? 'lo' : 'nd', a.conf === true ? 'Confirmado' : a.conf === false ? 'Não confirmado' : 'Aguardando')}</div>`;
   })).join('');
   const val = Cd.validade || 7, venc = D.pend.filter((p) => !p.baixa && (Date.now() - p.em) / 864e5 >= val);
+  const abertasP = D.pend.filter((p) => !p.baixa && (Date.now() - p.em) / 864e5 < val);
+  const diaDe = (ms) => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);
+  const resolvP = D.pend.filter((p) => p.baixa && diasP.includes(diaDe(p.baixa.em))).sort((a, b) => b.baixa.em - a.baixa.em);
   const diaN = (dia) => Math.round((Date.parse(hoje + 'T12:00:00Z') - Date.parse(dia + 'T12:00:00Z')) / 864e5);
   const dEntry = (e) => `<div class="dz ${e.priv ? 'priv' : dcls[e.tipo] || ''}"><div class="meta">${dias(diaN(e.dia))} ${e.h} · ${esc(e.por || '—')} · ${esc(e.tipo)} · ${e.priv ? '<b style="color:#b48ae0">só para você</b>' : 'para a equipe'}</div><p>${esc(e.txt)}</p>
   ${e.lido ? `<div class="meta" style="color:var(--ok);font-weight:700">✓ Lido ${dias(Math.floor((Date.now() - e.lido) / 864e5))} · <button class="lnk" data-dlido="${e.id}" data-on="0">desfazer</button></div>` : `<button class="btn2" style="margin-top:8px;font-size:14px" data-dlido="${e.id}" data-on="1">Li e entendi · dar baixa</button>`}</div>`;
@@ -767,6 +773,8 @@ function painel() {
   </div>
   <h2 class="sec">Avisos da equipe <small>tarefas feitas com observação</small></h2><div class="dc">${avisosEq || `<p class="vz">Nenhum aviso ${umDia ? 'neste dia' : 'no período'}.</p>`}</div>
   <h2 class="sec">Diário · não lidos (${naoLidos.length})</h2><div class="dc">${naoLidos.map(dEntry).join('') || '<p class="vz">Tudo lido.</p>'}${lidos.length ? `<details><summary>Lidos (${lidos.length})</summary>${lidos.map(dEntry).join('')}</details>` : ''}</div>
+  <h2 class="sec">Pendências abertas (${abertasP.length}) <small>quem já viu e quem ainda não</small></h2><div class="dc">${abertasP.map((p) => pendCard(p)).join('') || '<p class="vz">Nenhuma pendência aberta.</p>'}</div>
+  <h2 class="sec">Pendências resolvidas <small>${umDia ? 'neste dia' : 'no período'}</small></h2><div class="dc">${resolvP.map((p) => `<div class="xoc res"><div><b>${esc(p.cli || p.tipo)}</b> · ${esc(p.oq)}</div><small>${esc(p.baixa.como)}${p.baixa.obs ? ' · ' + esc(p.baixa.obs) : ''}</small><small class="quem">baixa por ${esc(p.baixa.por || '—')} · ${new Date(p.baixa.em).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' })} · aberta ${Math.max(0, Math.round((p.baixa.em - p.em) / 864e5))} dia(s) antes</small></div>`).join('') || `<p class="vz">Nenhuma baixa ${umDia ? 'neste dia' : 'no período'}.</p>`}</div>
   <h2 class="sec">Pendências vencidas (${venc.length})</h2><div class="dc"><p class="vz" style="margin-top:0">Passaram de ${val} dias sem baixa e saíram da tela da equipe.</p>${venc.map((p) => pendCard(p, 1)).join('') || ''}</div>
   <h2 class="sec">Trabalho em equipe ${umDia ? 'no dia' : 'no período'}</h2><div class="dc">${ajudas || `<p class="vz">Nenhuma ajuda registrada ${umDia ? 'neste dia' : 'no período'}.</p>`}</div>`;
   animar(v);
