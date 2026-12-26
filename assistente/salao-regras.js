@@ -242,5 +242,7 @@ export function limparConfig(c) {
   const validade = Math.min(60, Math.max(1, parseInt(c.validade, 10) || 7));
   const fz = c.prazoFds, fdsDias = fz && Array.isArray(fz.dias) ? [...new Set(fz.dias.map(Number).filter((d) => d >= 0 && d <= 6))] : [];
   const prazoFds = fdsDias.length ? { dias: fdsDias, abertura: hora(fz.abertura, prazo.abertura), fechamento: hora(fz.fechamento, prazo.fechamento) } : undefined;
-  return { prazo, ...(prazoFds ? { prazoFds } : {}), validade, funcoes, pessoas, tarefas };
+  // gestão: nomes que registram pendências/diário/baixas, sem checklist (ex.: dono, sócia)
+  const gestao = [...new Set((Array.isArray(c.gestao) ? c.gestao : []).map((n) => limpa(n, 30)).filter(Boolean))].slice(0, 10);
+  return { prazo, ...(prazoFds ? { prazoFds } : {}), validade, funcoes, pessoas, tarefas, ...(gestao.length ? { gestao } : {}) };
 }
