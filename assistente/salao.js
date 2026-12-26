@@ -273,6 +273,14 @@ export class SalaoDB {
       this.sql.exec('INSERT INTO pendencias (cliente, loja, id, em, dados) VALUES (?, ?, ?, ?, ?)', cliente, loja, p.id, p.em, JSON.stringify(p));
       return json({ ok: true, pendencia: p });
     }
+    if (acao === 'pend-ciente') {
+      // "Ciente": a pessoa viu a pendência (não resolve nada; só registra quem viu)
+      const p = this.umaPend(cliente, loja, c.id), quem = limpa(c.por, 30);
+      if (!quem) throw new Error('Escolha quem está dando ciente.');
+      p.vistos = p.vistos || {}; if (!p.vistos[quem]) p.vistos[quem] = agora;
+      this.salvarPend(cliente, loja, p);
+      return json({ ok: true });
+    }
     if (acao === 'pend-baixa') {
       const p = this.umaPend(cliente, loja, c.id);
       if (p.baixa) return json({ ok: true, ja: true });

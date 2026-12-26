@@ -212,6 +212,13 @@ await teste('Não deu tempo e Outro baixam a nota; Outro exige justificativa', a
   const sp = S.p[n].abertura.snap;
   igual(resumoDoDia(S, n).pc, Math.round(sp.feitas / sp.tot * 100)); // Não deu tempo continua na conta
 });
+await teste('ciente na pendência: registra quem viu sem dar baixa', async () => {
+  await chamar('pend-nova', { loja: 'gabba', tipo: 'Outro', cli: 'App de motoqueiros', oq: 'Confere', por: 'Natasha' });
+  const p = (await chamar('estado', { loja: 'gabba' })).pend.find((x) => x.cli === 'App de motoqueiros');
+  await chamar('pend-ciente', { loja: 'gabba', id: p.id, por: 'Jessica' });
+  const q = (await chamar('estado', { loja: 'gabba' })).pend.find((x) => x.id === p.id);
+  verdade(q && q.vistos && q.vistos.Jessica, 'não registrou'); verdade(!q.baixa, 'deu baixa');
+});
 await teste('PIN trava depois de 5 erros', async () => {
   for (let i = 0; i < 5; i++) await chamar('dono', { loja: 'gabba', pin: '9999' });
   const r = await chamar('dono', { loja: 'gabba', pin: '4321' });
