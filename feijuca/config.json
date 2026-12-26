@@ -135,6 +135,13 @@
           "txt": "",
           "sub": "",
           "btn": "pedir"
+        },
+        {
+          "midia": "vid/u1798298748694.mov",
+          "prato": "",
+          "txt": "",
+          "sub": "",
+          "btn": "pedir"
         }
       ]
     },
@@ -315,10 +322,18 @@
     {
       "arq": "vid/promo-chope.mp4",
       "nome": "promoção chope (19/12)"
+    },
+    {
+      "arq": "vid/u1798298697675.mov",
+      "nome": "enviado em 26/12 12:25"
+    },
+    {
+      "arq": "vid/u1798298748694.mov",
+      "nome": "enviado em 26/12 12:25"
     }
   ],
   "promo": {
-    "ativo": true,
+    "ativo": false,
     "titulo": "Chope Turatti",
     "de": "9,90",
     "por": "5,99",
