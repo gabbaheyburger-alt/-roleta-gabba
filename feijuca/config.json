@@ -123,6 +123,13 @@
       "ate": "2026-12-27T23:59",
       "itens": [
         {
+          "midia": "vid/u1798387964078.mov",
+          "prato": "",
+          "txt": "Venha pra Feijuca ",
+          "sub": "Ou peça no delivery",
+          "btn": "pedir"
+        },
+        {
           "midia": "vid/u1798387790102.mov",
           "prato": "Filé à parmegiana",
           "txt": "",
@@ -341,6 +348,10 @@
     {
       "arq": "vid/u1798387790102.mov",
       "nome": "enviado em 27/12 13:09"
+    },
+    {
+      "arq": "vid/u1798387964078.mov",
+      "nome": "enviado em 27/12 13:12"
     }
   ],
   "promo": {
